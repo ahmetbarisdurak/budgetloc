@@ -139,7 +139,7 @@ def tab_ablation(abl, cv):
         M = cv["metrics"]
         rows = [("first stage", "Stage 1"), ("re-ranker", "Re-ranker (all)"), ("- graph", "\\quad $-$ graph"),
                 ("- prior", "\\quad $-$ priors"), ("- dense", "\\quad $-$ dense"), ("- lexical", "\\quad $-$ lexical"),
-                ("- mention", "\\quad $-$ mention"), ("- fused", "\\quad $-$ fused ranks")]
+                ("- mention", "\\quad $-$ mention"), ("- fused", "\\quad $-$ fused")]
         L = ["\\begin{tabular}{@{}lccccc@{}}", "\\toprule", " & File & \\multicolumn{3}{c}{Function} & \\\\",
              "\\cmidrule(lr){2-2}\\cmidrule(lr){3-5}", "Features & Acc@1 & Acc@5 & Acc@10 & Acc@20 & R@100 \\\\", "\\midrule"]
         for k, name in rows:
@@ -236,11 +236,105 @@ def fig_budget(bud, ranker="ppr"):
     plt.close(fig)
 
 
+PACKS = {"full": "\\textsc{Full}", "sig": "\\textsc{Sig}", "mf": "\\textsc{Multi}", "mf30": "\\textsc{Multi}, $\\beta{=}0.3$",
+         "mf70": "\\textsc{Multi}, $\\beta{=}0.7$", "mfg": "\\textsc{Multi} + hints"}
+ACC = ("fuse/file_acc@1", "fuse/func_acc@1", "fuse/func_acc@5", "fuse/func_acc@10", "fuse/func_mrr")
+
+
+def _complete(llm):
+    """Configurations that were run on every issue of the split (interrupted runs are left out)."""
+    nmax = max(v["n"] for v in llm["configs"].values())
+    return {k: v for k, v in llm["configs"].items() if v["n"] == nmax}
+
+
+def _num(x):
+    return f"{x:,.0f}".replace(",", "{,}")
+
+
+def tab_llm(llm):
+    cfg = _complete(llm)
+    rows = [(B, p) for B in (1000, 2000, 4000, 8000) for p in ("full", "sig", "mf") if f"ppr-{p}@{B}" in cfg]
+    best = {k: max(cfg[f"ppr-{p}@{B}"][k] for B, p in rows) for k in ACC}
+    ref = cfg[f"ppr-{rows[0][1]}@{rows[0][0]}"]
+    L = ["\\begin{tabular}{@{}lrrrrccccc@{}}", "\\toprule",
+         " & \\multicolumn{4}{c}{Context pack} & File & \\multicolumn{4}{c}{Function} \\\\",
+         "\\cmidrule(lr){2-5}\\cmidrule(lr){6-6}\\cmidrule(l){7-10}",
+         "Packing & tokens & cand. & cover & select & Acc@1 & Acc@1 & Acc@5 & Acc@10 & MRR \\\\", "\\midrule",
+         "No LLM (stages 1--2) & 0 & -- & -- & -- & " + " & ".join(f1(ref[k.replace("fuse/", "none/")]) for k in ACC) + " \\\\"]
+    for B in sorted({b for b, _ in rows}):
+        L += ["\\midrule", "\\multicolumn{10}{@{}l}{\\textit{Budget $B=%s$ tokens}} \\\\" % _num(B)]
+        for b, p in rows:
+            if b != B:
+                continue
+            c = cfg[f"ppr-{p}@{B}"]
+            L.append(f"{PACKS[p]} & {_num(c['prompt_tokens'])} & {f1(c['n_items'])} & {f1(c['cover_all'])} & "
+                     f"{f1(c['picked_all_given_covered'])} & " + " & ".join(
+                         ("\\textbf{%s}" % f1(c[k])) if abs(c[k] - best[k]) < 1e-9 else f1(c[k]) for k in ACC) + " \\\\")
+    L += ["\\bottomrule", "\\end{tabular}"]
+    (REP / "gen_tab_llm.tex").write_text("\n".join(L) + "\n")
+    cols = ("fuse/file_acc@1", "fuse/file_acc@3", "fuse/file_acc@5", "fuse/func_acc@5", "fuse/func_acc@10")
+    B = max(b for b, _ in rows)
+    return [(f"\\quad + one call, {PACKS[p]}, $B{{=}}{b // 1000}$k", "Qwen2.5-7B (4-bit)", [cfg[f"ppr-{p}@{b}"][k] for k in cols])
+            for b, p in (((B, "full"), (2000, "mf"), (B, "mf")) if B != 2000 else ((B, "full"), (B, "mf")))]
+
+
+def tab_llm_valid(llm):
+    cfg = _complete(llm)
+    ref = next(iter(cfg.values()))
+    L = ["\\begin{tabular}{@{}lcccccc@{}}", "\\toprule", " & & File & \\multicolumn{4}{c}{Function} \\\\",
+         "\\cmidrule(lr){3-3}\\cmidrule(l){4-7}", "Packing & cover & Acc@1 & Acc@1 & Acc@5 & Acc@10 & MRR \\\\", "\\midrule",
+         "No LLM & -- & " + " & ".join(f1(ref[k.replace("fuse/", "none/")]) for k in ACC) + " \\\\"]
+    for B in (1000, 2000, 4000, 8000):
+        ps = [p for p in PACKS if f"ppr-{p}@{B}" in cfg]
+        if not ps:
+            continue
+        L += ["\\midrule", "\\multicolumn{7}{@{}l}{\\textit{$B=%s$}} \\\\" % _num(B)]
+        for p in ps:
+            c = cfg[f"ppr-{p}@{B}"]
+            name = {"mf30": "\\quad $\\beta{=}0.3$", "mf70": "\\quad $\\beta{=}0.7$", "mfg": "\\quad + hints"}.get(p, PACKS[p])
+            L.append(f"{name} & {f1(c['cover_all'])} & " + " & ".join(f1(c[k]) for k in ACC) + " \\\\")
+    L += ["\\bottomrule", "\\end{tabular}"]
+    (REP / "gen_tab_llm_valid.tex").write_text("\n".join(L) + "\n")
+
+
+def llm_macros(llm_t, llm_v):
+    """Prompt sizes and latency. Records without a "host" field were produced on the laptop."""
+    import statistics as st
+    rd = lambda s: [json.loads(l) for l in (RESULTS / "llm" / f"{s}.jsonl").read_text().splitlines()]
+    ct, cv = _complete(llm_t), _complete(llm_v)
+    te = [r for r in rd("test") if r["config"] in ct]
+    va = [r for r in rd("valid") if r["config"] in cv]
+    lap = [r for r in va if "host" not in r]
+    gpu = lambda B: st.median(r["seconds"] for r in te if r["config"].endswith(f"@{B}"))
+    tps = st.median(r["prompt_tokens"] / r["prompt_eval_s"] for r in lap if r["prompt_eval_s"] > 0.5)
+    tok = lambda B: ct[f"ppr-mf@{B}"]["prompt_tokens"]
+    agentless = 78166
+    best = ct["ppr-mf@4000"]["ci"]["fuse/func_acc@10"]
+    return {
+        "statFuseW": f"{llm_t['fuse_weight']:g}", "statLlmValidN": str(next(iter(cv.values()))["n"]),
+        "statLlmTestCalls": _num(len(te)), "statLlmValidCalls": _num(len(va)), "statLocalCalls": str(len(lap)),
+        "statLocalTps": f"{round(tps, -1):.0f}" if tps > 200 else f"{5 * round(tps / 5):.0f}",
+        "statLocalSec": f"{st.median(r['seconds'] for r in lap):.0f}",
+        "statLocalSecFourK": f"{tok(4000) / tps + 1:.0f}",
+        "statLocalMin": f"{agentless / tps / 60:.0f}",
+        "statGpuSecTwoK": f"{gpu(2000):.1f}", "statGpuSecFourK": f"{gpu(4000):.1f}",
+        "statTokTwoK": _num(round(tok(2000), -1)), "statTokFourK": _num(round(tok(4000), -1)),
+        "statAglRatioTwoK": f"{agentless / tok(2000):.0f}", "statAglRatioFourK": f"{agentless / tok(4000):.0f}",
+        "statBestLo": f1(best[0]), "statBestHi": f1(best[1]),
+    }
+
+
+
 if __name__ == "__main__":
     m = macros()
     ret, abl, bud = load("retrieval.json"), load("ablation.json"), load("budget.json")
     cv = json.loads((DATA / "reranker_cv.json").read_text()) if (DATA / "reranker_cv.json").exists() else None
-    tab_retrieval(ret)
+    llm_t, llm_v = load("llm_test.json"), load("llm_valid.json")
+    tab_retrieval(ret, tab_llm(llm_t) if llm_t else ())
+    if llm_v:
+        tab_llm_valid(llm_v)
+    if llm_t and llm_v:
+        m.update(llm_macros(llm_t, llm_v))
     tab_ablation(abl, cv)
     m.update(tab_repos(ret))
     tab_valid(ret)

@@ -1,1 +1,61 @@
-\subsection{One call to a local model}\label{sec:res-llm}\label{sec:cost}TODO
+\subsection{One call to a local model}
+\label{sec:res-llm}
+\begin{table*}[t]
+\centering\small
+\input{gen_tab_llm}
+\caption{End-to-end results on SWE-bench Lite (274 issues, \%) with one call to the 4-bit
+Qwen2.5-Coder-7B on top of the stage-2 ranking. \emph{tokens}: mean prompt length, including issue and
+instructions; \emph{cand.}: mean number of candidates shown; \emph{cover}: issues whose gold functions are
+all in the pack; \emph{select}: among those, issues for which the model returns all of them. Bold marks
+the best configuration per column.}
+\label{tab:llm}
+\end{table*}
+
+Table~\ref{tab:llm} gives the end-to-end results for the three packing strategies.
+
+\paragraph{One short call is worth six to ten points at rank one.}
+With 2{,}000 tokens of full functions, the call raises function-level Acc@1 from 28.1 to 34.3
+($+6.2$, $p=0.005$) and file-level Acc@1 from 60.6 to 65.3 ($+4.7$, $p=0.02$); with 4{,}000 tokens,
+function-level Acc@1 reaches 38.0 ($+9.9$, $p<0.001$). Choosing the first candidate is the decision that
+retrieval was bad at (\S\ref{sec:res-retrieval}), and a 7B model that was neither fine-tuned for the task
+nor run at full precision makes it clearly better than our rankers.
+
+\paragraph{Depth wins at rank one, breadth at rank ten.}
+\textsc{Full} never improves Acc@10 (69.3 and 69.0, against 69.3 without the model). It shows 9 to 16
+candidates, almost all of which were already in the top ten, so the model can reorder the list but cannot
+recover anything. \textsc{Sig} does the opposite: it lifts Acc@10 to 73.0 and 72.6 ($+3.6$, $p=0.04$;
+$+3.3$, $p=0.06$) but has the lowest Acc@1 at both budgets (30.3, not significantly above the ranking
+without a model), although its packs contain the gold functions most often. A name is enough to keep a
+candidate in the list; choosing the first one requires reading code. \textsc{Multi} is the only strategy
+that gains at both ends: $+7.3$ and $+6.2$ points of Acc@1 ($p\le0.006$), and Acc@10 of 71.5 and 74.1.
+At 4{,}000 tokens its Acc@10 is significantly above both the ranking without a model ($+4.7$, $p=0.006$)
+and \textsc{Full} ($+5.1$, $p=0.002$). It is not uniformly best: \textsc{Full} keeps a higher Acc@1 at
+4{,}000 tokens (38.0 against 34.3, $p=0.07$), and \textsc{Sig} is slightly ahead at Acc@10 with 2{,}000
+tokens (not significant, $p=0.47$).
+
+\paragraph{The model, not the pack, is now the bottleneck.}
+The \emph{select} column explains why broader packs do not help more. When the pack contains all gold
+functions, the model returns all of them for 81\% of the issues if it sees nine fully shown candidates,
+for 68--70\% if it sees 28--54 in mixed views, and for 59--60\% if it sees 49--98 signatures. Coverage rises
+from 62\% to 87\% along the same sequence, and the two effects nearly cancel. This is also why the answer
+is fused with the stage-2 ranking instead of being trusted: if the model's picks are simply placed first,
+Acc@10 at 4{,}000 tokens falls to 63.1 for \textsc{Multi} and 55.5 for \textsc{Sig}, below the 69.3 of
+the ranking that uses no model at all. A small model is a useful voter but a poor dictator.
+
+\paragraph{Comparison with agents.}
+With one 4{,}000-token call, \textsc{Multi} reaches 74.1\% function-level Acc@10 (95\% interval
+\statBestLo--\statBestHi) and 62.8\% Acc@5. LocAgent with a fine-tuned Qwen2.5-Coder-7B reports 71.5\% and
+64.2\% (Table~\ref{tab:main}); we read this as parity, not as an improvement. At file level LocAgent
+remains ahead (70.8\% against 65.3\% Acc@1), and with Claude-3.5 it is ahead everywhere. The validation
+issues show the same ordering of the strategies with wider intervals (Appendix~\ref{app:llmvalid}).
+
+\subsection{Cost}
+\label{sec:cost}
+A \sys{} prompt holds \statTokTwoK{} tokens at $B{=}2{,}000$ and \statTokFourK{} at $B{=}4{,}000$,
+including the issue and the instructions, and the answer is about 30 tokens. This is \statAglRatioTwoK{}
+and \statAglRatioFourK{} times less than the 78 thousand tokens Agentless reads per issue. On the laptop the model reads about \statLocalTps{} prompt tokens
+per second, and a call at $B{=}2{,}000$ takes \statLocalSec{}\,s (median of \statLocalCalls{} calls); from the same throughput we estimate about \statLocalSecFourK{}\,s at $B{=}4{,}000$,
+which we did not measure. On a T4 the calls take
+\statGpuSecTwoK{}\,s and \statGpuSecFourK{}\,s. Reading 78 thousand tokens at laptop speed would take
+about \statLocalMin{} minutes. There is no per-issue fee; the hosted agents report \$0.66--\$0.87 per
+issue.

@@ -93,7 +93,8 @@ millisecond.
 The pack is rendered as a numbered list (\texttt{[k] path::qualified\_name} followed by the chosen view)
 in relevance order and sent, together with the issue (truncated to 1{,}200 tokens), to a locally hosted
 model. The model is asked for up to ten candidate numbers, ordered by how likely they need to be edited,
-under a JSON schema enforced by constrained decoding. The final function ranking is the model's selection
-followed by the remaining candidates in stage-2 order; the file ranking is derived from it in the same
-way. Because the prompt is bounded by $B$ plus the issue, the cost of this stage is known \emph{before}
+under a JSON schema enforced by constrained decoding. The answer is not trusted outright: the final function ranking is a reciprocal rank fusion of the
+model's list (weight $w$) and the stage-2 ranking (weight 1), with $w{=}\statFuseW$ chosen on validation
+issues, and the file ranking fuses the files of the selected functions with the stage-2 file ranking in
+the same way. Because the prompt is bounded by $B$ plus the issue, the cost of this stage is known \emph{before}
 it runs.

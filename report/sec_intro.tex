@@ -19,7 +19,7 @@ reads about 78 thousand tokens per issue.
 These numbers look very different on a laptop. Many developers cannot send proprietary code to an API, or
 simply want an assistant that runs offline, and a quantized 7B code model does run on consumer hardware.
 What it cannot do is read fast: on our 16\,GB laptop the model processes roughly \statLocalTps{} prompt
-tokens per second, so an 78k-token run would spend about \statLocalMin{} minutes just reading, long
+tokens per second, so a 78k-token run would spend about \statLocalMin{} minutes just reading, long
 before any answer is produced. For a locally hosted model, the prompt token is the scarce resource, and
 a localizer should treat it as one.
 

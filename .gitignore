@@ -6,3 +6,4 @@ data/repos/
 data/cache/
 logs/
 results/llm/*_pilot.jsonl
+results/llm_*_pilot*.json

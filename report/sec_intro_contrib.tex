@@ -1,1 +1,16 @@
-TODO contributions
+Our contributions are the following.
+\begin{itemize}
+\item \textbf{A single-call, budget-first localizer.} We formulate context construction as a
+multi-fidelity knapsack over ranked candidates (\S\ref{sec:pack}). At 2{,}000 tokens the pack contains
+every gold function for 77.4\% of the issues, against 62.4\% when full functions are concatenated.
+\item \textbf{A controlled evaluation.} All choices are made on a separate validation set of 300 issues,
+and the 300 issues of SWE-bench Lite are used once. Without any LLM the pipeline reaches 69.3\%
+function-level Acc@10; one call to a 4-bit 7B model that was not fine-tuned raises Acc@1 by 6--10 points
+and, with multi-fidelity packing at 4{,}000 tokens, Acc@10 to 74.1\% (\S\ref{sec:results}).
+\item \textbf{Two findings we did not expect.} Personalized PageRank and a learned graph-aware re-ranker
+improve a strong hybrid retriever only marginally, and we show why (\S\ref{sec:res-graph}). And breadth
+and depth of the context trade off: signatures keep a candidate in the top ten, but the model needs
+source code to choose the first one (\S\ref{sec:res-llm}).
+\item \textbf{A tool.} An interactive application shows the ranked locations, the dependency graph around
+them, and how the budget was spent (Appendix~\ref{app:demo}).
+\end{itemize}

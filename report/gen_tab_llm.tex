@@ -1,0 +1,19 @@
+\begin{tabular}{@{}lrrrrccccc@{}}
+\toprule
+ & \multicolumn{4}{c}{Context pack} & File & \multicolumn{4}{c}{Function} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-6}\cmidrule(l){7-10}
+Packing & tokens & cand. & cover & select & Acc@1 & Acc@1 & Acc@5 & Acc@10 & MRR \\
+\midrule
+No LLM (stages 1--2) & 0 & -- & -- & -- & 60.6 & 28.1 & 57.7 & 69.3 & 45.9 \\
+\midrule
+\multicolumn{10}{@{}l}{\textit{Budget $B=2{,}000$ tokens}} \\
+\textsc{Full} & 2{,}464 & 9.3 & 62.4 & 80.7 & \textbf{65.3} & 34.3 & 60.6 & 69.3 & 52.0 \\
+\textsc{Sig} & 2{,}378 & 48.6 & 82.8 & 60.4 & 64.6 & 30.3 & \textbf{63.1} & 73.0 & 50.0 \\
+\textsc{Multi} & 2{,}433 & 28.2 & 77.4 & 69.8 & 63.9 & 35.4 & 62.8 & 71.5 & 53.0 \\
+\midrule
+\multicolumn{10}{@{}l}{\textit{Budget $B=4{,}000$ tokens}} \\
+\textsc{Full} & 4{,}453 & 16.2 & 68.6 & 78.2 & \textbf{65.3} & \textbf{38.0} & 61.7 & 69.0 & \textbf{54.3} \\
+\textsc{Sig} & 4{,}259 & 97.9 & 86.5 & 58.6 & 63.5 & 30.3 & 62.4 & 72.6 & 49.9 \\
+\textsc{Multi} & 4{,}376 & 53.8 & 83.2 & 68.4 & \textbf{65.3} & 34.3 & 62.8 & \textbf{74.1} & 52.3 \\
+\bottomrule
+\end{tabular}

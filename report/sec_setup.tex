@@ -30,8 +30,8 @@ $p$-values come from a (paired) bootstrap over issues with 10{,}000 resamples.
 
 \paragraph{Systems compared.}
 We compare (i) each first-stage retriever alone, (ii) their fusion, (iii) fusion followed by each of the two
-graph stages, and (iv) the same rankers followed by the LLM stage under three packing strategies and
-several budgets. As the packing baseline we use what retrieve-then-read pipelines normally do: the
+graph stages, and (iv) the stage-2 ranking followed by the LLM stage under three packing strategies at
+budgets of 2{,}000 and 4{,}000 tokens. As the packing baseline we use what retrieve-then-read pipelines normally do: the
 top-ranked functions in full until the budget is exhausted (\textsc{Full}). \textsc{Sig} shows signatures
 only, and \textsc{Multi} is the budget-aware packer of \S\ref{sec:pack}. For reference we also quote
 published results of retrievers and of agentic systems on the same 274 issues; those numbers are copied
@@ -43,6 +43,7 @@ The dense retriever is \texttt{gte-modernbert-base} in half precision on the int
 the \statTexts{} distinct code entities of all \statSnapshots{} repository snapshots took about 2.6 hours
 once, and is cached by content hash. The LLM is Qwen2.5-Coder-7B-Instruct \citep{hui2024qwencoder} with
 4-bit quantization (4.7\,GB) served by Ollama, at temperature 0 and with the answer constrained to a JSON
-schema. To finish the full grid of configurations in reasonable time we ran the same quantized model on a
-single T4 GPU; latency figures were measured separately on the laptop (\S\ref{sec:cost}). Token counts
-use the \texttt{cl100k\_base} tokenizer.
+schema. The \statLlmTestCalls{} test calls behind Table~\ref{tab:llm} were made to the same quantized model on a
+single T4 GPU to save time; laptop latency was measured separately on \statLocalCalls{} validation calls
+(\S\ref{sec:cost}). The fusion weight of stage~4 was chosen on \statLlmValidN{} validation issues
+(Appendix~\ref{app:llmvalid}). Token counts use the \texttt{cl100k\_base} tokenizer.

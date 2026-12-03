@@ -47,6 +47,8 @@ file fusion weight & 0, 0.2, 0.35, 0.5 & 0.35 \\
 \multicolumn{3}{@{}l}{\textit{Stage 3 (packer)}} \\
 signature value $\beta$ & fixed a priori & 0.5 \\
 candidate pool & fixed & 300 \\
+\multicolumn{3}{@{}l}{\textit{Stage 4 (answer fusion)}} \\
+weight $w$ of the model & 0.25--8, $\infty$ & 0.5 \\
 \bottomrule
 \end{tabular}
 \caption{Hyper-parameters. All choices were made on the validation split: a grid for stage~1 (criterion:
@@ -74,7 +76,7 @@ patches edit three functions on average and strict Acc@$k$ requires all of them.
 
 \begin{table}[h]
 \centering\small
-\setlength{\tabcolsep}{2.2pt}
+\setlength{\tabcolsep}{2pt}
 \input{gen_tab_reranker}
 \caption{Feature-group ablation of the learned re-ranker (5-fold cross-validation on the validation split,
 \%). Each row removes one group of features.}
@@ -87,6 +89,30 @@ with one another at the level of ranks. Removing the graph group changes functio
 than one point. By permutation importance the PageRank rank is nevertheless the feature the full model
 relies on most, followed by the fused file rank and the dense similarity; the model uses graph evidence
 when it has it, but the same information is largely recoverable from the other features.
+
+\section{LLM Stage on Validation Issues}
+\label{app:llmvalid}
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{2.2pt}
+\input{gen_tab_llm_valid}
+\caption{LLM stage on \statLlmValidN{} validation issues (\%, fused with the stage-2 ranking,
+$w{=}\statFuseW$). \emph{cover}: issues whose gold functions are all in the pack.}
+\label{tab:llmvalid}
+\end{table}
+
+The LLM stage was run on \statLlmValidN{} validation issues (\statLlmValidCalls{} calls,
+Table~\ref{tab:llmvalid}). The fusion weight $w$ was chosen there with the criterion of stage~1
+(function-level MRR + Acc@5 + Acc@10), averaged over all configurations of the table. With 96 issues
+one issue is one point, and hardly any difference between two packings at the same budget is
+significant. The ordering nevertheless agrees with the test set: the broader packs are ahead at Acc@10
+at every budget, \textsc{Full} has the best Acc@1 at 4{,}000 tokens, and at 1{,}000 tokens, where
+\textsc{Full} shows only five candidates, the call does not help it at all. Two variants were evaluated
+here only. Adding one line of call relations to each candidate (\textsc{Multi} + hints) does not help
+(Acc@1 21.9 against 25.0, $p=0.13$), which is consistent with the small effect of the graph in
+\S\ref{sec:res-graph}. Changing the value of a signature from $\beta{=}0.5$ to $0.3$ or $0.7$ moves
+Acc@10 by at most one issue, so the packer is not sensitive to the one parameter we fixed a priori.
 
 \section{Prompt}
 \label{app:prompt}

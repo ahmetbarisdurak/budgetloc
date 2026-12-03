@@ -1,0 +1,27 @@
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+ & & File & \multicolumn{4}{c}{Function} \\
+\cmidrule(lr){3-3}\cmidrule(l){4-7}
+Packing & cover & Acc@1 & Acc@1 & Acc@5 & Acc@10 & MRR \\
+\midrule
+No LLM & -- & 55.2 & 20.8 & 42.7 & 50.0 & 52.7 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{$B=1{,}000$}} \\
+\textsc{Full} & 25.0 & 51.0 & 20.8 & 38.5 & 50.0 & 54.4 \\
+\textsc{Sig} & 61.5 & 56.2 & 22.9 & 46.9 & 53.1 & 58.4 \\
+\textsc{Multi} & 55.2 & 56.2 & 21.9 & 43.8 & 53.1 & 57.1 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{$B=2{,}000$}} \\
+\textsc{Full} & 42.7 & 52.1 & 24.0 & 41.7 & 51.0 & 57.8 \\
+\textsc{Sig} & 75.0 & 55.2 & 21.9 & 46.9 & 54.2 & 56.9 \\
+\textsc{Multi} & 63.5 & 55.2 & 25.0 & 43.8 & 53.1 & 59.4 \\
+\quad $\beta{=}0.3$ & 60.4 & 53.1 & 25.0 & 44.8 & 52.1 & 59.3 \\
+\quad $\beta{=}0.7$ & 67.7 & 56.2 & 24.0 & 44.8 & 53.1 & 58.7 \\
+\quad + hints & 61.5 & 54.2 & 21.9 & 42.7 & 52.1 & 55.9 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{$B=4{,}000$}} \\
+\textsc{Full} & 53.1 & 53.1 & 27.1 & 40.6 & 51.0 & 59.3 \\
+\textsc{Sig} & 78.1 & 55.2 & 21.9 & 46.9 & 57.3 & 56.8 \\
+\textsc{Multi} & 70.8 & 54.2 & 24.0 & 43.8 & 55.2 & 58.1 \\
+\bottomrule
+\end{tabular}

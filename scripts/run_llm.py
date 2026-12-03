@@ -96,12 +96,16 @@ if __name__ == "__main__":
             done.add((j["id"], j["config"]))
 
     if a.merge:
+        # one response file may hold both splits: keep only the issues of --split
+        from budgetloc.config import DATA
+        ids = {r["instance_id"] for r in json.loads((DATA / "instances.json").read_text())[a.split]}
         n = 0
         with open(out_path, "a") as f:
             for line in open(a.merge):
                 j = json.loads(line)
-                if (j["id"], j["config"]) in done:
+                if j["id"] not in ids or (j["id"], j["config"]) in done:
                     continue
+                j["host"] = "t4"  # records without this field were produced on the laptop
                 nodes = j["pack_nodes"]
                 j["selected"] = [nodes[k - 1] for k in j["locations"] if 1 <= k <= len(nodes)]
                 f.write(json.dumps(j) + "\n")

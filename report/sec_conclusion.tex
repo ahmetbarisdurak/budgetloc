@@ -1,1 +1,24 @@
-\section{Conclusion}TODO
+\section{Conclusion}
+\label{sec:conclusion}
+We asked how much of an agentic localizer survives when the model may be called only once and the prompt
+size is fixed in advance. Most of the function-level accuracy does: fused retrieval alone puts all gold
+functions in the top ten for 69.3\% of the SWE-bench Lite issues, and a single 4{,}000-token call to a
+quantized 7B model on a multi-fidelity context pack raises this to 74.1\%, the level LocAgent reaches with
+a fine-tuned model of the same size. The agent's graph walk does not survive: replacing it by PageRank or
+by a learned re-ranker over graph features adds two points at most, because the graph says where to look but not which neighbour is at fault.
+Budget-aware packing fits more gold functions into the same budget, but
+the small model converts only part of that coverage into accuracy, since it selects less reliably the more
+candidates it sees. Natural next steps are a second call that reads the kept candidates in full, and fine-tuning the selector.
+
+\section*{Limitations}
+All experiments use Python repositories and SWE-bench Lite, whose issues are fixed in a single file; our
+validation issues, which are not filtered in this way, are markedly harder (Appendix~\ref{app:params}).
+Gold locations are those of the developer's patch, so an equally valid fix elsewhere counts as an error.
+The LLM stage was run with one model, one quantization and temperature~0, on the test issues only for the
+stage-2 ranking at budgets of 2{,}000 and 4{,}000 tokens; dependency hints, other values of $\beta$ and a
+budget of 1{,}000 tokens were evaluated on \statLlmValidN{} validation issues only, where no difference
+is statistically reliable. Laptop latency was measured at one budget. Results of other systems are
+copied from their papers and were obtained with different models and hardware. The benchmark repositories
+are public and popular, so the language model may have seen the fixes during pre-training. Finally, our
+static analysis resolves only \statRefsResolved{}\% of the references in a repository, and a more precise
+call graph could change the conclusion about graph propagation.

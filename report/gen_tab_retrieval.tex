@@ -20,5 +20,10 @@ Symbol mentions & -- & 38.0 & 53.6 & 59.1 & 21.5 & 25.2 \\
 Fusion (stage 1) & -- & 59.9 & 78.8 & 84.7 & 56.9 & 67.2 \\
 \quad + PageRank (stage 2) & -- & 60.6 & 80.3 & 84.7 & 57.7 & \textbf{69.3} \\
 \quad + learned re-ranker & -- & \textbf{61.7} & \textbf{80.7} & \textbf{86.9} & \textbf{59.9} & 69.0 \\
+\midrule
+\multicolumn{7}{@{}l}{\textit{This work, one call to a local model}} \\
+\quad + one call, \textsc{Full}, $B{=}4$k & Qwen2.5-7B (4-bit) & 65.3 & 83.9 & 88.3 & 61.7 & 69.0 \\
+\quad + one call, \textsc{Multi}, $B{=}2$k & Qwen2.5-7B (4-bit) & 63.9 & 83.9 & 88.0 & 62.8 & 71.5 \\
+\quad + one call, \textsc{Multi}, $B{=}4$k & Qwen2.5-7B (4-bit) & 65.3 & 81.0 & 86.9 & 62.8 & 74.1 \\
 \bottomrule
 \end{tabular}
