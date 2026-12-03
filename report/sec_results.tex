@@ -6,7 +6,8 @@
 \input{gen_tab_retrieval}
 \caption{Localization accuracy (\%) on SWE-bench Lite (274 issues with a function-level gold location).
 Acc@$k$ is strict: all gold locations must be in the top $k$. Published numbers are taken from
-\citet{chen2025locagent} and were not re-run. Bold marks the best of our LLM-free rankers.}
+\citet{chen2025locagent} and \citet{reddy2025swerank} and were not re-run; (ft) marks models fine-tuned
+for issue localization. Bold marks the best of our LLM-free rankers.}
 \label{tab:main}
 \end{table*}
 
@@ -29,8 +30,11 @@ published number suggests.
 
 \paragraph{Comparison with published systems.}
 Without calling any language model, stages 1--2 reach 69.3\% function-level Acc@10. This is 10.5 points
-above CodeRankEmbed, the best published retriever on this benchmark, although our dense component is a
-general-purpose encoder that was not trained for code retrieval; the gain comes from fusion. It is also
+above CodeRankEmbed, a code retriever of the same size as our dense component, although ours is a
+general-purpose encoder that was not trained for code retrieval; the gain comes from fusion. It is level
+with GTE-Qwen2-7B (70.4\%), an embedding model about fifty times larger. It is clearly below SweRankEmbed
+\citep{reddy2025swerank}, which is fine-tuned on issue--function pairs mined from GitHub (74.5\% with 137M
+parameters, 82.1\% with 7B): training the retriever for the task is worth more than fusing untrained ones. It is also
 within 2.2 points of LocAgent with a fine-tuned Qwen2.5-Coder-7B (71.5\%), which needs several model
 calls per issue. The picture is different at the top of the ranking: our file-level Acc@1 (60.6\%) is
 10--17 points below the LLM-based systems. Retrieval is good at putting the right function \emph{among}

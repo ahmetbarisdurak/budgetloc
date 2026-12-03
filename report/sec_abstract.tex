@@ -5,7 +5,8 @@ a quantized 7B model reads about \statLocalTps{} tokens per second, this is impr
 which takes the token budget as an \emph{input}: three retrievers are fused, the ranking is refined on a
 code graph, a knapsack-style packer decides which candidates are shown in full and which only as a
 signature, and a local model is called exactly once. On the 274 function-level issues of SWE-bench Lite,
-the LLM-free stages reach 69.3\% function-level Acc@10, 10.5 points above the best published retriever.
+the LLM-free stages reach 69.3\% function-level Acc@10, 10.5 points above a code retriever of the
+same size, though below retrievers fine-tuned for the task.
 One 4{,}000-token call to a 4-bit Qwen2.5-Coder-7B raises this to 74.1\%, on par with LocAgent using a
 fine-tuned model of the same size, while reading \statAglRatioFourK{} times fewer tokens than Agentless.
 We also report what did not work: graph propagation and a learned graph-aware re-ranker add little to a

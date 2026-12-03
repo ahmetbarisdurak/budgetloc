@@ -46,7 +46,9 @@ the ranking that uses no model at all. A small model is a useful voter but a poo
 With one 4{,}000-token call, \textsc{Multi} reaches 74.1\% function-level Acc@10 (95\% interval
 \statBestLo--\statBestHi) and 62.8\% Acc@5. LocAgent with a fine-tuned Qwen2.5-Coder-7B reports 71.5\% and
 64.2\% (Table~\ref{tab:main}); we read this as parity, not as an improvement. At file level LocAgent
-remains ahead (70.8\% against 65.3\% Acc@1), and with Claude-3.5 it is ahead everywhere. The validation
+remains ahead (70.8\% against 65.3\% Acc@1), and with Claude-3.5 it is ahead everywhere. So is SweRank: its fine-tuned 137M retriever alone reaches
+74.5\%, and 88.7\% with a 7B retriever and a 32B reranker. What we show is how far one gets without
+training anything. The validation
 issues show the same ordering of the strategies with wider intervals (Appendix~\ref{app:llmvalid}).
 
 \subsection{Cost}
