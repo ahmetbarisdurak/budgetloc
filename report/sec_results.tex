@@ -1,0 +1,94 @@
+\section{Results}
+\label{sec:results}
+
+\begin{table*}[t]
+\centering\small
+\input{gen_tab_retrieval}
+\caption{Localization accuracy (\%) on SWE-bench Lite (274 issues with a function-level gold location).
+Acc@$k$ is strict: all gold locations must be in the top $k$. Published numbers are taken from
+\citet{chen2025locagent} and were not re-run. Bold marks the best of our LLM-free rankers.}
+\label{tab:main}
+\end{table*}
+
+\subsection{How far does retrieval alone go?}
+\label{sec:res-retrieval}
+Table~\ref{tab:main} compares our rankers with published results on the same 274 issues.
+
+\paragraph{Fusion is worth more than any single retriever.}
+The dense retriever alone reaches 55.8\% function-level Acc@10 and BM25 53.3\%; their fusion with symbol
+mentions reaches 67.2\%, an improvement of 11.3 points over the better of the two ($p<0.001$). The three
+signals fail on different issues: BM25 needs shared vocabulary, the bi-encoder needs a description of
+behaviour, and mentions need the user to name the code. Mentions are too sparse to be a ranker on
+their own (25.2\%), and at function level they add nothing to BM25+dense, but they improve file-level
+Acc@1 by 4.0 points ($p=0.04$), because a file path or a traceback frame identifies a file exactly.
+
+Our BM25 is considerably stronger than the BM25 baseline reported by LocAgent (53.3 against 36.9). The
+two differ in tokenization (ours splits identifiers) and in the corpus (ours excludes test files); we did
+not isolate the two effects, so we simply note that a careful lexical baseline is harder to beat than the
+published number suggests.
+
+\paragraph{Comparison with published systems.}
+Without calling any language model, stages 1--2 reach 69.3\% function-level Acc@10. This is 10.5 points
+above CodeRankEmbed, the best published retriever on this benchmark, although our dense component is a
+general-purpose encoder that was not trained for code retrieval; the gain comes from fusion. It is also
+within 2.2 points of LocAgent with a fine-tuned Qwen2.5-Coder-7B (71.5\%), which needs several model
+calls per issue. The picture is different at the top of the ranking: our file-level Acc@1 (60.6\%) is
+10--17 points below the LLM-based systems. Retrieval is good at putting the right function \emph{among}
+ten candidates and much worse at putting it \emph{first}---which is exactly the decision we hand to the
+local model in stage~4.
+
+\subsection{Does the graph help ranking?}
+\label{sec:res-graph}
+Less than we expected. Personalized PageRank improves function-level Acc@10 by 2.2 points
+($p=0.046$) and file-level Acc@3 by 1.5, and leaves Acc@1, Acc@5 and MRR essentially unchanged
+(Table~\ref{tab:main}). The edge ablation in Table~\ref{tab:ablation} shows where the small gain comes
+from: removing \textit{invokes} edges, or keeping only \textit{contains}, loses most of it, while
+\textit{imports}, \textit{inherits} and \textit{uses} make no measurable difference. All of these
+differences amount to at most six issues, so we do not read more into them.
+
+The learned re-ranker tells the same story with a more flexible model. It is the best LLM-free ranker in
+four of the five columns, but none of its gains over stage~1 is statistically significant (e.g.\ $+2.9$
+function-level Acc@5, $p=0.18$). In cross-validation on the validation issues, deleting all 13 graph
+features does not hurt it (Appendix~\ref{app:rerank}); what it mostly learns is a better calibration of
+the retrievers and a preference for longer functions.
+
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\input{gen_tab_ablation}
+\caption{Edge-type ablation of the PageRank stage on SWE-bench Lite (\%).}
+\label{tab:ablation}
+\end{table}
+
+Why is the graph not more useful, when LocAgent and OrcaLoca depend on it? We looked at the gold functions
+that stage~1 does \emph{not} place in its top ten. On the validation issues, \statNbCover{}\% of them are
+one hop away from a top-ten function (a caller, callee, referenced function or member of the same class).
+A random function would be there with probability \statNbChance{}\%, so the structural signal is real. But
+that neighbourhood contains \statNbSize{} functions on average. The graph says \emph{where to look}; it
+does not say \emph{which neighbour} is the culprit. Agents resolve this by reading the neighbours with an
+LLM. A closed-form propagation cannot, and spreading relevance over a hundred neighbours mostly
+re-orders candidates that the retrievers had already found. We consider this the main negative result of
+the project: replacing the agent's walk by PageRank preserves little of its benefit.
+
+\subsection{Spending a token budget}
+\label{sec:res-budget}
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_budget.pdf}
+\caption{Coverage of the gold functions by the context pack as a function of the token budget
+(SWE-bench Lite, stage-2 ranking). Multi-fidelity packing keeps most of the breadth of a signature-only
+pack while still showing the most likely candidates in full.}
+\label{fig:budget}
+\end{figure*}
+
+Figure~\ref{fig:budget} shows what fits into a budget. With 2{,}000 tokens, the usual strategy of
+concatenating full functions shows the model nine candidates on average and contains every gold function
+for 62.4\% of the issues. The multi-fidelity packer shows 28 candidates (12 of them in full) and covers
+77.4\% ($+15.0$ points, $p<0.001$). The advantage is largest for small budgets ($+35.4$ points at 500
+tokens, $+25.9$ at 1{,}000) and shrinks as the budget grows ($+6.2$ at 16{,}000), as it should: with
+enough room, everything can be shown in full. A signature-only pack is broader still (82.8\% at
+2{,}000 tokens) but shows no code at all. Panel~(b) shows the price of breadth: at 2{,}000 tokens the
+multi-fidelity pack shows all gold functions \emph{in full} for 47.8\% of the issues, against 62.4\% for
+the baseline. Whether breadth or depth matters more to the model is an empirical question, answered next.
+
+\input{sec_results_llm}

@@ -1,0 +1,80 @@
+\documentclass[tikz,border=2pt]{standalone}
+\usepackage{times}
+\usepackage[T1]{fontenc}
+\usetikzlibrary{arrows.meta,positioning,fit,calc,shapes.geometric,backgrounds}
+\definecolor{cblue}{HTML}{257DE0}
+\definecolor{corange}{HTML}{F47230}
+\definecolor{caqua}{HTML}{00B894}
+\definecolor{cyellow}{HTML}{F2A600}
+\definecolor{ink}{HTML}{191919}
+\definecolor{mute}{HTML}{666666}
+\begin{document}
+\begin{tikzpicture}[font=\small, >=Stealth,
+  box/.style={draw=ink!55, rounded corners=3pt, align=center, inner sep=4pt, minimum height=9mm, fill=white},
+  stage/.style={draw=#1!80!black, line width=0.9pt, rounded corners=4pt, inner sep=5pt, fill=#1!7},
+  lab/.style={font=\footnotesize\bfseries, text=#1!60!black},
+  note/.style={font=\scriptsize, text=mute, align=center}]
+
+% inputs
+\node[box, minimum width=20mm] (issue) at (0,0.75) {Issue text $q$};
+\node[box, minimum width=20mm] (repo) at (0,-0.75) {Repository\\snapshot};
+
+% stage 1
+\node[box, minimum width=22mm] (bm25) at (3.45,1.15) {BM25\\[-1pt]\scriptsize code-aware tokens};
+\node[box, minimum width=22mm] (dense) at (3.45,0) {Dense\\[-1pt]\scriptsize bi-encoder};
+\node[box, minimum width=22mm] (men) at (3.45,-1.15) {Symbol\\[-1pt]\scriptsize mentions};
+\node[box, minimum width=11mm] (rrf) at (5.55,0) {RRF};
+
+\begin{scope}[on background layer]\node[stage=cblue, fit=(bm25)(dense)(men)(rrf), inner ysep=8pt] (s1) {};\end{scope}
+\node[lab=cblue, above=1pt of s1.north] {1\; Seed retrieval};
+
+% stage 2 : small graph
+\coordinate (g0) at (8.85,0);
+\node[circle, draw=corange!80!black, fill=corange!85, inner sep=2.6pt] (a) at ($(g0)+(-0.85,0.55)$) {};
+\node[circle, draw=corange!80!black, fill=corange!45, inner sep=2.6pt] (b) at ($(g0)+(0.05,0.95)$) {};
+\node[circle, draw=corange!80!black, fill=corange!25, inner sep=2.6pt] (c) at ($(g0)+(0.85,0.45)$) {};
+\node[circle, draw=corange!80!black, fill=corange!60, inner sep=2.6pt] (d) at ($(g0)+(-0.25,-0.05)$) {};
+\node[circle, draw=corange!80!black, fill=corange!15, inner sep=2.6pt] (e) at ($(g0)+(0.6,-0.5)$) {};
+\node[circle, draw=corange!80!black, fill=corange!35, inner sep=2.6pt] (f) at ($(g0)+(-0.8,-0.6)$) {};
+\draw[ink!60] (a)--(b) (b)--(c) (a)--(d) (d)--(e) (d)--(f) (c)--(e) (b)--(d);
+\coordinate (g9) at ($(g0)+(0,1.5)$);
+\node[note] (gl) at ($(g0)+(0,-1.3)$) {personalized PageRank\\over typed edges};
+\begin{scope}[on background layer]\node[stage=corange, fit=(a)(b)(c)(e)(f)(gl)(g9), inner xsep=7pt, inner ysep=6pt] (s2) {};\end{scope}
+\node[lab=corange, above=1pt of s2.north] {2\; Graph expansion};
+
+% stage 3 : pack
+\coordinate (p0) at (12.85,0);
+\node[draw=caqua!70!black, fill=caqua!85, minimum height=2.6mm, minimum width=1.9cm, inner sep=0pt, anchor=west] (p1) at ($(p0)+(-1.25,1.15)$) {};
+\node[draw=caqua!70!black, fill=caqua!85, minimum height=2.6mm, minimum width=1.4cm, inner sep=0pt, anchor=west] (p2) at ($(p0)+(-1.25,0.80)$) {};
+\node[draw=caqua!70!black, fill=caqua!30, minimum height=2.6mm, minimum width=0.6cm, inner sep=0pt, anchor=west] (p3) at ($(p0)+(-1.25,0.45)$) {};
+\node[draw=caqua!70!black, fill=caqua!30, minimum height=2.6mm, minimum width=0.6cm, inner sep=0pt, anchor=west] (p4) at ($(p0)+(-1.25,0.10)$) {};
+\node[draw=caqua!70!black, fill=caqua!30, minimum height=2.6mm, minimum width=0.6cm, inner sep=0pt, anchor=west] (p5) at ($(p0)+(-1.25,-0.25)$) {};
+\node[draw=caqua!70!black, fill=caqua!30, minimum height=2.6mm, minimum width=0.6cm, inner sep=0pt, anchor=west] (p6) at ($(p0)+(-1.25,-0.60)$) {};
+\node[note, anchor=west] at ($(p0)+(0.2,0.80)$) {full source};
+\node[note, anchor=west] at ($(p0)+(-0.55,-0.08)$) {signatures only};
+\node[note] (pl) at ($(p0)+(0,-1.3)$) {multi-fidelity knapsack\\total cost $\le B$};
+\coordinate (p7) at ($(p0)+(1.3,0)$);
+\coordinate (p9) at ($(p0)+(0,1.5)$);
+\begin{scope}[on background layer]\node[stage=caqua, fit=(p1)(p6)(p7)(pl)(p9), inner xsep=7pt, inner ysep=6pt] (s3) {};\end{scope}
+\node[lab=caqua, above=1pt of s3.north] {3\; Budget-aware packing};
+
+% stage 4
+\node[box, minimum width=20mm, draw=cyellow!70!black, fill=cyellow!10, line width=0.9pt] (llm) at (16.5,0) {Local LLM\\[-1pt]\scriptsize one call, $\le B$ tokens};
+\node[lab=cyellow, above=1pt of llm.north, yshift=0mm] {4\; Selection};
+\node[box, minimum width=20mm] (out) at (16.5,-1.55) {Ranked files\\and functions};
+
+% arrows
+\draw[->, ink!70] (issue.east) -- ++(0.35,0) |- (bm25.west);
+\draw[->, ink!70] (issue.east) -- ++(0.35,0) |- (dense.west);
+\draw[->, ink!70] (issue.east) -- ++(0.35,0) |- (men.west);
+\draw[->, ink!70] (repo.east) -- ++(0.2,0) |- ($(dense.west)+(0,-0.18)$);
+\draw[->, ink!70] (bm25.east) -| (rrf.north);
+\draw[->, ink!70] (dense.east) -- (rrf.west);
+\draw[->, ink!70] (men.east) -| (rrf.south);
+\draw[->, ink!70, line width=0.8pt] (s1.east) -- (s2.west) node[midway, above, note] {seeds};
+\draw[->, ink!70, line width=0.8pt] (s2.east) -- (s3.west) node[midway, above, note] {ranking};
+\draw[->, ink!70, line width=0.8pt] (s3.east) -- (llm.west) node[midway, above, note] {pack};
+\draw[->, ink!70, line width=0.8pt] (llm.south) -- (out.north);
+\draw[->, ink!70, dashed] (repo.south) -- ++(0,-0.75) -| node[pos=0.25, below, note] {AST $\rightarrow$ code graph (contains, imports, invokes, inherits, uses)} (s2.south);
+\end{tikzpicture}
+\end{document}

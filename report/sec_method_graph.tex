@@ -1,0 +1,33 @@
+\subsection{Stage 2: Graph-Guided Expansion}
+\label{sec:ppr}
+A LocAgent-style agent starts from a few suspicious entities and repeatedly asks for their callers,
+callees, parents and children. We reproduce this behaviour without the model, as a random walk with
+restart on the code graph \citep{haveliwala2002topic}. The top $n{=}100$ entities of stage~1 become
+seeds with restart mass $p(v)\propto 1/(\kappa+r(v))$. Edges are made bidirectional and weighted by type
+($1$ for \textit{contains}, \textit{invokes} and \textit{inherits}, $0.5$ for \textit{uses}, $0.3$ for
+\textit{imports}), and the row-normalized weights give a transition matrix $T$. The personalized PageRank
+vector
+\begin{equation*}
+\pi = \alpha\,p + (1-\alpha)\,T\pi
+\end{equation*}
+is computed with 25 sparse power iterations; fusion and propagation together take about
+\statRankMs{}\,ms per issue.
+A function that is weakly matched by the issue but is called by, or sits next to, several strongly matched
+ones receives mass from all of them. Entities are re-ranked by $\pi$ (unreached nodes keep their stage-1
+order), and files by a rank fusion of their stage-1 score and the PageRank mass of the entities they
+contain. The restart probability $\alpha$, $\kappa$ and the fusion weight are tuned on the validation
+split ($\alpha{=}0.7$, $\kappa{=}3$); the edge weights were fixed a priori.
+
+\subsection{Variant: a Learned Graph-Aware Re-ranker}
+\label{sec:rerank}
+PageRank uses the graph in one fixed way. To test whether a more flexible use helps, we also train a
+small re-ranker. The candidate pool is the top 300 functions of stage~1, expanded with up to 200 call and
+reference neighbours of the top ten. Each candidate is described by 37 repository-agnostic features in
+six groups: \emph{lexical}, \emph{dense} and \emph{mention} evidence at function, class and file level;
+the \emph{fused} ranks; \emph{graph} evidence (PageRank rank, the best stage-1 score among callers,
+callees, class siblings and overriding methods, and the number of top-ranked neighbours); and structural
+\emph{priors} (method or function, \texttt{\_\_init\_\_}, private name, length). A gradient-boosted tree
+classifier (200 trees of at most 15 leaves) predicts whether the candidate is edited. It is trained on the
+validation issues only (\statRrCands{} candidates, \statRrPos{} positives) and never sees a Lite issue;
+validation numbers for it are out-of-fold from 5-fold cross-validation over issues. Features contain no
+identifiers or repository names, so the model cannot memorize where past fixes went.

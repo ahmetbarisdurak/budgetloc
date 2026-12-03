@@ -1,0 +1,16 @@
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+ & File & \multicolumn{3}{c}{Function} & \\
+\cmidrule(lr){2-2}\cmidrule(lr){3-5}
+Features & Acc@1 & Acc@5 & Acc@10 & Acc@20 & R@100 \\
+\midrule
+Stage 1 & 45.4 & 44.3 & 53.6 & 60.4 & 85.1 \\
+Re-ranker (all) & 48.6 & 46.1 & 54.6 & 65.7 & 87.7 \\
+\quad $-$ graph & 47.5 & 45.0 & 53.9 & 63.6 & 89.0 \\
+\quad $-$ priors & 47.5 & 45.0 & 53.9 & 62.9 & 86.7 \\
+\quad $-$ dense & 47.5 & 46.1 & 55.0 & 62.9 & 87.5 \\
+\quad $-$ lexical & 46.4 & 43.9 & 55.0 & 64.6 & 87.8 \\
+\quad $-$ mention & 48.6 & 45.0 & 53.9 & 63.9 & 87.7 \\
+\quad $-$ fused ranks & 47.1 & 44.3 & 56.4 & 63.9 & 88.0 \\
+\bottomrule
+\end{tabular}

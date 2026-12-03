@@ -1,0 +1,48 @@
+\section{Experimental Setup}
+\label{sec:setup}
+
+\paragraph{Test data.}
+We evaluate on all 300 issues of SWE-bench Lite \citep{jimenez2024swebench}, which come from 12 Python
+repositories. For each issue we check out the repository at the base commit and take the files and
+functions modified by the developer's patch as gold locations: every removed or changed line is mapped to
+the innermost function that contains it, and an insertion is mapped to the innermost function that
+encloses both of its neighbouring lines. Following LocAgent \citep{chen2025locagent} and CoRNStack
+\citep{suresh2025cornstack}, function-level results are reported on the issues whose patch edits at least
+one existing function. Our extraction yields \textbf{274} such issues, the same number as theirs, which
+makes our numbers comparable with the published ones. Test files are excluded from the index.
+
+\paragraph{Validation data.}
+SWE-bench Lite has no development split, and tuning on the test issues would be easy to do by accident.
+We therefore draw a separate validation set of \textbf{300} issues from the SWE-bench test set
+\emph{minus} Lite, stratified by repository in the same proportions as Lite. Every hyper-parameter, the
+rank prior of the packer and the re-ranker of \S\ref{sec:rerank} are fitted on these issues only; the
+Lite issues were used once, for the final tables. The validation issues are harder than Lite: their
+patches touch \statValidFuncs{} functions and \statValidFiles{} files on average, against
+\statTestFuncs{} and 1.0 for Lite, because Lite was filtered to single-file patches.
+
+\paragraph{Metrics.}
+We use the strict accuracy of LocAgent: \textbf{Acc@$k$} is the fraction of issues for which \emph{all}
+gold locations appear in the top $k$. We report it for files ($k\in\{1,3,5\}$) and functions
+($k\in\{1,5,10\}$), together with the mean reciprocal rank of the first gold function (MRR). For context
+packs we report \emph{coverage}: the fraction of issues whose gold functions are all present in the pack.
+Cost is measured in prompt tokens and in wall-clock seconds on the laptop. Confidence intervals and
+$p$-values come from a (paired) bootstrap over issues with 10{,}000 resamples.
+
+\paragraph{Systems compared.}
+We compare (i) each first-stage retriever alone, (ii) their fusion, (iii) fusion followed by each of the two
+graph stages, and (iv) the same rankers followed by the LLM stage under three packing strategies and
+several budgets. As the packing baseline we use what retrieve-then-read pipelines normally do: the
+top-ranked functions in full until the budget is exhausted (\textsc{Full}). \textsc{Sig} shows signatures
+only, and \textsc{Multi} is the budget-aware packer of \S\ref{sec:pack}. For reference we also quote
+published results of retrievers and of agentic systems on the same 274 issues; those numbers are copied
+from the cited papers and were not re-run by us.
+
+\paragraph{Implementation.}
+Everything except the LLM stage runs on an Apple M4 laptop with 16\,GB of memory and no discrete GPU.
+The dense retriever is \texttt{gte-modernbert-base} in half precision on the integrated GPU; embedding
+the \statTexts{} distinct code entities of all \statSnapshots{} repository snapshots took about 2.6 hours
+once, and is cached by content hash. The LLM is Qwen2.5-Coder-7B-Instruct \citep{hui2024qwencoder} with
+4-bit quantization (4.7\,GB) served by Ollama, at temperature 0 and with the answer constrained to a JSON
+schema. To finish the full grid of configurations in reasonable time we ran the same quantized model on a
+single T4 GPU; latency figures were measured separately on the laptop (\S\ref{sec:cost}). Token counts
+use the \texttt{cl100k\_base} tokenizer.

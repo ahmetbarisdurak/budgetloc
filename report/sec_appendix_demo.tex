@@ -1,0 +1,21 @@
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_demo.png}
+\caption{The interactive tool on a SWE-bench Lite issue from \texttt{requests} with a budget of 2{,}000
+tokens. Left: the issue, the budget slider and the ranked functions, each tagged with the view it received
+in the context pack (\textsc{full} source or \textsc{sig}nature). Right: the dependency graph around the
+candidates (node size follows relevance; a green ring marks full-source candidates, an amber ring
+signature-only ones) and the source of the selected function. The gold location,
+\texttt{SessionRedirectMixin.resolve\_redirects}, is ranked first.}
+\label{fig:demo}
+\end{figure*}
+
+The proposal promised an MVP that visualizes ranked code locations and their dependencies.
+Figure~\ref{fig:demo} shows it. The tool is a single-page web application served by a small Python
+process; it indexes any local Python repository (parsing, graph construction and embedding; a repository
+with a few hundred functions takes well under a minute on the laptop, after which a query takes seconds) or
+opens one of the cached benchmark snapshots. The user types or pastes an issue, moves the budget slider,
+and sees immediately how the same ranking is packed differently: lowering the budget turns
+more and more \textsc{full} tags into \textsc{sig} tags. Two check-boxes switch the
+graph stage and the multi-fidelity packer off, which makes the tool a small ablation bench, and a button
+sends the current pack to the local model and highlights its picks.

@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+data/repos/
+data/cache/
+logs/
+results/llm/*_pilot.jsonl

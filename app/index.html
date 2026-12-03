@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BudgetLoc</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>
+<style>
+  :root { --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#667085; --line:#e3e6eb; --accent:#2f5bd8;
+          --fn:#2f5bd8; --cls:#c2570c; --file:#5b6474; --full:#0f7b4f; --sig:#b98a00; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
+  header { padding:10px 18px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:baseline; }
+  header h1 { font-size:17px; margin:0; } header span { color:var(--mute); font-size:12.5px; }
+  main { display:grid; grid-template-columns: 430px 1fr; gap:12px; padding:12px; height:calc(100vh - 46px); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; display:flex; flex-direction:column; min-height:0; }
+  .pad { padding:12px; }
+  textarea { width:100%; height:118px; resize:vertical; border:1px solid var(--line); border-radius:6px; padding:8px; font:13px/1.4 inherit; }
+  .row { display:flex; align-items:center; gap:10px; margin-top:8px; flex-wrap:wrap; }
+  .row label { font-size:12.5px; color:var(--mute); }
+  input[type=range] { flex:1; min-width:120px; }
+  button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:7px 14px; font-weight:600; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--accent); border:1px solid var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .meter { height:8px; background:#eceef2; border-radius:4px; overflow:hidden; margin-top:8px; }
+  .meter div { height:100%; background:var(--full); width:0; }
+  .stat { font-size:12.5px; color:var(--mute); margin-top:6px; }
+  #list { overflow:auto; border-top:1px solid var(--line); flex:1; }
+  .item { padding:7px 12px; border-bottom:1px solid var(--line); cursor:pointer; display:grid; grid-template-columns:26px 1fr auto; gap:8px; align-items:start; }
+  .item:hover, .item.sel { background:#f0f4ff; }
+  .rk { color:var(--mute); font-variant-numeric:tabular-nums; text-align:right; }
+  .nm { font-family:ui-monospace, Menlo, monospace; font-size:12.5px; word-break:break-all; }
+  .fp { color:var(--mute); font-size:11.5px; word-break:break-all; }
+  .tag { font-size:10.5px; font-weight:700; border-radius:4px; padding:1px 6px; color:#fff; white-space:nowrap; }
+  .tag.full { background:var(--full); } .tag.sig { background:var(--sig); } .tag.none { background:#b9bfc9; } .tag.llm { background:#7a3fd1; margin-left:4px; }
+  #right { display:grid; grid-template-rows: 1fr 240px; gap:12px; min-height:0; }
+  #cy { flex:1; min-height:0; }
+  .legend { padding:6px 12px; border-top:1px solid var(--line); font-size:12px; color:var(--mute); display:flex; gap:14px; flex-wrap:wrap; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:4px; vertical-align:-1px; }
+  pre { margin:0; padding:10px 12px; overflow:auto; font:12px/1.45 ui-monospace, Menlo, monospace; flex:1; white-space:pre; }
+  .ttl { padding:7px 12px; border-bottom:1px solid var(--line); font-weight:600; font-size:12.5px; }
+</style>
+</head>
+<body>
+<header><h1>BudgetLoc</h1><span id="meta">budget-aware graph-guided code localization</span></header>
+<main>
+  <section class="panel">
+    <div class="pad">
+      <textarea id="q" placeholder="Describe the bug or paste an issue..."></textarea>
+      <div class="row">
+        <label>Token budget <b id="bval">4000</b></label>
+        <input id="budget" type="range" min="500" max="16000" step="500" value="4000">
+      </div>
+      <div class="row">
+        <label><input id="graph" type="checkbox" checked> graph expansion</label>
+        <label><input id="aware" type="checkbox" checked> multi-fidelity packing</label>
+        <span style="flex:1"></span>
+        <button id="go">Localize</button>
+        <button id="llm" class="ghost" disabled>Ask local LLM</button>
+      </div>
+      <div class="meter"><div id="bar"></div></div>
+      <div class="stat" id="stat">&nbsp;</div>
+    </div>
+    <div id="list"></div>
+  </section>
+  <section id="right">
+    <div class="panel">
+      <div id="cy"></div>
+      <div class="legend">
+        <span><i class="dot" style="background:var(--fn)"></i>function</span>
+        <span><i class="dot" style="background:var(--cls)"></i>class</span>
+        <span><i class="dot" style="background:var(--file)"></i>file</span>
+        <span><b style="color:var(--full)">thick green ring</b> = full source in context</span>
+        <span><b style="color:var(--sig)">amber ring</b> = signature only</span>
+        <span>edges: contains (grey) · invokes (blue) · inherits (orange) · imports/uses (dashed)</span>
+      </div>
+    </div>
+    <div class="panel"><div class="ttl" id="srcttl">Select a location</div><pre id="src"></pre></div>
+  </section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let cy = null, data = null;
+const COLORS = {function:'#2f5bd8', class:'#c2570c', file:'#5b6474'};
+const ECOL = {contains:'#c5cad3', invokes:'#2f5bd8', inherits:'#c2570c', imports:'#8a93a3', uses:'#8a93a3'};
+
+fetch('/api/meta').then(r => r.json()).then(m => {
+  $('meta').textContent = `${m.title} — ${m.stats.files} files, ${m.stats.classes} classes, ${m.stats.functions} functions`;
+  if (m.example) $('q').value = m.example;
+});
+$('budget').oninput = e => $('bval').textContent = e.target.value;
+
+async function run() {
+  $('go').disabled = true; $('stat').textContent = 'retrieving...';
+  const r = await fetch('/api/localize', {method:'POST', body: JSON.stringify({
+    query: $('q').value, budget: +$('budget').value, use_graph: $('graph').checked, budget_aware: $('aware').checked})});
+  data = await r.json(); $('go').disabled = false; $('llm').disabled = false;
+  render();
+}
+function render(llmSet) {
+  const p = data.pack;
+  $('bar').style.width = Math.min(100, 100 * p.tokens / p.budget) + '%';
+  $('stat').textContent = `context: ${p.tokens} / ${p.budget} tokens — ${p.n_full} full, ${p.n_sig} signatures — ${data.seconds.toFixed(2)} s`;
+  const order = llmSet ? [...data.nodes].sort((a, b) => (llmSet.has(a.id) ? llmSet.get(a.id) : 1e6 + a.rank) - (llmSet.has(b.id) ? llmSet.get(b.id) : 1e6 + b.rank)) : data.nodes;
+  $('list').innerHTML = order.map((n, i) => `
+    <div class="item" data-id="${n.id}">
+      <div class="rk">${i + 1}</div>
+      <div><div class="nm" style="color:${COLORS[n.kind]}">${n.name}</div><div class="fp">${n.file}:${n.lines[0]}–${n.lines[1]} · ${n.tokens} tok</div></div>
+      <div><span class="tag ${n.fidelity == 2 ? 'full' : n.fidelity == 1 ? 'sig' : 'none'}">${n.fidelity == 2 ? 'FULL' : n.fidelity == 1 ? 'SIG' : 'OUT'}</span>${llmSet && llmSet.has(n.id) ? '<span class="tag llm">LLM</span>' : ''}</div>
+    </div>`).join('');
+  document.querySelectorAll('.item').forEach(el => el.onclick = () => select(+el.dataset.id));
+  const els = [];
+  for (const n of [...data.nodes, ...data.context_nodes]) {
+    els.push({data: {id: 'n' + n.id, label: n.kind == 'file' ? n.name.split('/').pop() : n.name.split('.').pop(), kind: n.kind,
+      fid: n.fidelity, size: n.kind == 'file' ? 26 : Math.max(16, 44 - 1.2 * (n.rank || 30))}});
+  }
+  for (const e of data.edges) els.push({data: {source: 'n' + e.source, target: 'n' + e.target, type: e.type}});
+  cy = cytoscape({container: $('cy'), elements: els, wheelSensitivity: 0.3,
+    style: [
+      {selector: 'node', style: {'background-color': e => COLORS[e.data('kind')], label: 'data(label)', 'font-size': 9, color: '#1c2330',
+        width: 'data(size)', height: 'data(size)', 'text-valign': 'bottom', 'text-margin-y': 3,
+        'border-width': e => e.data('fid') == 2 ? 4 : e.data('fid') == 1 ? 3 : 0, 'border-color': e => e.data('fid') == 2 ? '#0f7b4f' : '#b98a00',
+        shape: e => e.data('kind') == 'file' ? 'round-rectangle' : e.data('kind') == 'class' ? 'diamond' : 'ellipse'}},
+      {selector: 'edge', style: {width: 1.2, 'line-color': e => ECOL[e.data('type')], 'target-arrow-color': e => ECOL[e.data('type')],
+        'target-arrow-shape': 'triangle', 'arrow-scale': 0.7, 'curve-style': 'bezier',
+        'line-style': e => (e.data('type') == 'imports' || e.data('type') == 'uses') ? 'dashed' : 'solid', opacity: 0.8}},
+      {selector: 'node:selected', style: {'overlay-color': '#2f5bd8', 'overlay-opacity': 0.2}},
+    ],
+    layout: {name: 'cose', animate: false, nodeRepulsion: 9000, idealEdgeLength: 60, padding: 20}});
+  cy.on('tap', 'node', ev => select(+ev.target.id().slice(1)));
+}
+async function select(id) {
+  document.querySelectorAll('.item').forEach(el => el.classList.toggle('sel', +el.dataset.id == id));
+  if (cy) { cy.elements().unselect(); cy.$('#n' + id).select(); }
+  const s = await (await fetch('/api/source/' + id)).json();
+  $('srcttl').textContent = s.node_id; $('src').textContent = s.source;
+}
+$('go').onclick = run;
+$('llm').onclick = async () => {
+  $('llm').disabled = true; $('stat').textContent = 'local LLM is reading the context pack...';
+  const r = await (await fetch('/api/llm', {method: 'POST', body: '{}'})).json();
+  $('llm').disabled = false;
+  if (r.error) { $('stat').textContent = 'LLM error: ' + r.error; return; }
+  render(new Map(r.nodes.map((v, i) => [v, i])));
+  $('stat').textContent += ` — LLM: ${r.prompt_tokens} prompt tokens, ${r.seconds.toFixed(1)} s`;
+};
+</script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+\section{Related Work}
+\label{sec:related}
+
+\paragraph{Issue localization inside repair systems.}
+SWE-bench \citep{jimenez2024swebench} turned ``resolve a real GitHub issue'' into a benchmark, and its
+\textit{Lite} subset of 300 issues has become the standard test bed for localization.
+Agentic systems such as SWE-agent \citep{yang2024sweagent}, AutoCodeRover \citep{zhang2024autocoderover} and
+OpenHands \citep{wang2025openhands} let a language model browse the repository through shell-like or
+AST-aware tools until it decides where to edit.
+Agentless \citep{xia2025agentless} replaces the free-form loop with a fixed hierarchy
+(files $\rightarrow$ classes/functions $\rightarrow$ edit lines) and showed that showing the model a
+\emph{skeleton} of a file (signatures without bodies) is both cheaper and more accurate than showing whole
+files---an observation our multi-fidelity packing builds on.
+
+\paragraph{Graph-guided localization.}
+LocAgent \citep{chen2025locagent} parses a repository into a heterogeneous graph of directories, files,
+classes and functions connected by \textit{contain}, \textit{import}, \textit{invoke} and \textit{inherit}
+edges, and gives an LLM three tools (entity search, typed graph traversal, entity retrieval) to hop through
+it. With Claude-3.5 it reaches 77.4\% function-level Acc@10 on SWE-bench Lite at \$0.66 per issue, and a
+fine-tuned Qwen2.5-Coder-7B reaches 71.5\% at \$0.05.
+OrcaLoca \citep{yu2025orcaloca} adds priority-based scheduling of agent actions, relevance scoring of
+decomposed actions and distance-aware pruning of the search context, reporting a 65.3\% function match rate
+at roughly \$0.87 of search cost per issue.
+RepoGraph \citep{ouyang2025repograph}, CodexGraph \citep{liu2025codexgraph} and CoSIL
+\citep{jiang2025cosil} similarly expose code graphs to an LLM, as a plug-in module, a graph database, or an
+iteratively searched call graph.
+All of these systems let the \emph{model} decide how to walk the graph, so their token consumption is an
+outcome rather than an input. \sys{} keeps the graph but replaces the model-driven walk with a closed-form
+propagation, and makes the token budget an explicit constraint.
+
+\paragraph{Retrieval-based localization.}
+A parallel line of work treats localization as ranking. BM25 \citep{robertson2009bm25} remains a strong
+lexical baseline, and code-specific bi-encoders such as CodeRankEmbed \citep{suresh2025cornstack} raise
+function-level Acc@10 on SWE-bench Lite to 58.8\% without any LLM call (numbers as re-evaluated by
+\citealt{chen2025locagent}). SweRank \citep{reddy2025swerank} trains a retriever and a listwise LLM
+reranker specifically on issue--function pairs and reaches 88.7\% with a 32B reranker at about one cent
+per issue, showing that retrieve-and-rerank can beat agents at a fraction of their cost.
+Our work is complementary: we do not train any model, and we study what an \emph{off-the-shelf} retriever
+and an \emph{off-the-shelf} 7B model on a laptop can achieve when the context is budgeted.
+
+\paragraph{Graph propagation and budgeted context selection.}
+Personalized PageRank \citep{haveliwala2002topic} spreads relevance from a set of seed nodes along graph
+edges; HippoRAG \citep{gutierrez2024hipporag} uses it to perform multi-hop retrieval over a knowledge graph
+in a single step instead of iterative LLM calls, which is exactly the trade we make for code.
+Rank fusion \citep{cormack2009rrf} gives a training-free way to combine heterogeneous retrievers.
+Choosing what to place into a limited context is a knapsack-type problem; greedy selection by value
+density is the classical approximation for such budgeted objectives \citep{khuller1999budgeted}.
+The budget matters beyond cost: models use information in the middle of long contexts poorly
+\citep{liu2024lost}, and repository-level tasks are especially sensitive to what is retrieved
+\citep{zhang2023repocoder}.

@@ -1,0 +1,34 @@
+\section{Introduction}
+\label{sec:intro}
+
+Before a bug can be fixed, somebody has to find where it lives. \emph{Code localization}---mapping a
+natural-language issue to the files and functions that must change---is the first step of every automated
+program-repair pipeline, and its errors cannot be undone later: a patch generator that is shown the wrong
+function will confidently edit the wrong function. On SWE-bench \citep{jimenez2024swebench}, issues are
+written by users who describe symptoms, while the fix is frequently one or two calls away from anything
+the issue mentions.
+
+The strongest localizers today are \emph{agents}. LocAgent \citep{chen2025locagent} turns the repository
+into a graph of files, classes and functions and lets an LLM hop along containment, import, call and
+inheritance edges; OrcaLoca \citep{yu2025orcaloca} adds priority scheduling and distance-aware pruning to
+the same kind of search. They work well, but the model drives the exploration, so the number of tokens it
+reads is an \emph{outcome} of the run. With a hosted frontier model this costs \$0.66--\$0.87 per issue
+and several rounds of interaction; Agentless \citep{xia2025agentless}, which is not even an agent, still
+reads about 78 thousand tokens per issue.
+
+These numbers look very different on a laptop. Many developers cannot send proprietary code to an API, or
+simply want an assistant that runs offline, and a quantized 7B code model does run on consumer hardware.
+What it cannot do is read fast: on our 16\,GB laptop the model processes roughly \statLocalTps{} prompt
+tokens per second, so an 78k-token run would spend about \statLocalMin{} minutes just reading, long
+before any answer is produced. For a locally hosted model, the prompt token is the scarce resource, and
+a localizer should treat it as one.
+
+We present \sys{}, which makes the token budget an \emph{input}. The exploration that agents perform by
+talking to the model is moved into cheap, deterministic pre-processing: three complementary retrievers
+(BM25, a dense bi-encoder and exact symbol mentions) are fused, the result is refined using the code
+graph, and a knapsack-style packer decides, for a user-chosen budget $B$, which candidates the model sees
+in full and which only as a one-line signature. The local model is then called exactly once on a prompt
+whose size is known in advance. An interactive tool shows the ranked locations, how the budget was spent,
+and the dependency graph around the candidates.
+
+\input{sec_intro_contrib}

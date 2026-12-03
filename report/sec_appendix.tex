@@ -1,0 +1,129 @@
+\section{Per-Repository Statistics}
+\label{app:repos}
+
+\begin{table*}[t]
+\centering\small
+\input{gen_tab_repos}
+\caption{SWE-bench Lite by repository: number of issues with a function-level gold location, mean size of
+the code graph over the corresponding snapshots, and accuracy (\%) of stages 1--2 (no LLM).}
+\label{tab:graphstats}
+\end{table*}
+
+Table~\ref{tab:graphstats} lists the twelve repositories. An average snapshot has \statEContains{}
+\textit{contains}, \statEInvokes{} \textit{invokes}, \statEImports{} \textit{imports}, \statEUses{}
+\textit{uses} and \statEInherits{} \textit{inherits} edges. Our static resolver links \statRefsResolved{}\% of
+all name and attribute references to a node of the repository; the rest are references to the standard
+library, to third-party packages, or attribute accesses on values whose type cannot be determined without
+running the code. The two largest repositories behave differently: on \texttt{django} function-level
+accuracy is high and file-level Acc@1 moderate, while \texttt{sympy}, whose snapshots contain more than
+twenty thousand functions, is the opposite.
+
+\section{Hyper-Parameters and Validation Results}
+\label{app:params}
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Parameter & Candidates & Chosen \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Stage 1, functions}} \\
+$w_\text{bm25}$ & 0.5, 1 & 1 \\
+$w_\text{dense}$ & 1, 1.5, 2, 3 & 1 \\
+$w_\text{mention}$ & 0.25, 0.5, 1 & 0.25 \\
+$k$ (RRF) & 20, 60 & 20 \\
+\multicolumn{3}{@{}l}{\textit{Stage 1, files}} \\
+$w_\text{bm25}$ & 0.5, 1 & 1 \\
+$w_\text{dense}$ & 1, 2, 3, 4 & 3 \\
+$w_\text{mention}$ & 0.5, 1 & 0.5 \\
+$k$ (RRF) & 10, 60 & 10 \\
+\multicolumn{3}{@{}l}{\textit{Stage 2 (PageRank)}} \\
+restart $\alpha$ & 0.3, 0.5, 0.7, 0.85 & 0.7 \\
+seed decay $\kappa$ & 1, 3, 10, 30 & 3 \\
+number of seeds & 30, 100, 300 & 100 \\
+mass on file seeds & 0, 0.25, 0.5, 0.75 & 0 \\
+file fusion weight & 0, 0.2, 0.35, 0.5 & 0.35 \\
+\multicolumn{3}{@{}l}{\textit{Stage 3 (packer)}} \\
+signature value $\beta$ & fixed a priori & 0.5 \\
+candidate pool & fixed & 300 \\
+\bottomrule
+\end{tabular}
+\caption{Hyper-parameters. All choices were made on the validation split: a grid for stage~1 (criterion:
+function-level MRR + Acc@5 + Acc@10, and the analogous file-level sum), then two sweeps of coordinate
+ascent for stage~2. The rank prior of the packer, fitted by least squares, is $a/(r+b)^c$ with
+\statPriorA, \statPriorB, \statPriorC.}
+\label{tab:params}
+\end{table}
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\input{gen_tab_valid}
+\caption{Validation split (\statValidN{} issues with function-level gold locations, \%). Re-ranker numbers
+are out-of-fold.}
+\label{tab:valid}
+\end{table}
+
+Table~\ref{tab:params} gives the search space and the selected values, and Table~\ref{tab:valid} the
+validation results of the LLM-free rankers. Absolute numbers are lower than on Lite because validation
+patches edit three functions on average and strict Acc@$k$ requires all of them.
+
+\section{Re-ranker Ablation}
+\label{app:rerank}
+
+\begin{table}[h]
+\centering\small
+\setlength{\tabcolsep}{2.2pt}
+\input{gen_tab_reranker}
+\caption{Feature-group ablation of the learned re-ranker (5-fold cross-validation on the validation split,
+\%). Each row removes one group of features.}
+\label{tab:rerank}
+\end{table}
+
+Table~\ref{tab:rerank} removes one feature group at a time. The re-ranker improves the deeper part of the
+ranking (Acc@20, R@100) more than the top, and no single group is necessary: the retrievers are redundant
+with one another at the level of ranks. Removing the graph group changes function-level Acc@10 by less
+than one point. By permutation importance the PageRank rank is nevertheless the feature the full model
+relies on most, followed by the fused file rank and the dense similarity; the model uses graph evidence
+when it has it, but the same information is largely recoverable from the other features.
+
+\section{Prompt}
+\label{app:prompt}
+The system message is ``\textit{You are an expert software engineer who localizes the code that must change
+to resolve an issue.}'' The user message is:
+
+{\small
+\begin{verbatim}
+You are given a GitHub issue and numbered
+candidate code locations from the
+repository. Each candidate is shown as
+"[number] file_path::qualified_name"
+followed by either its full source code
+or only its signature.
+
+### Issue
+{issue, truncated to 1,200 tokens}
+
+### Candidates
+[1] path/to/file.py::Class.method
+<full source or signature>
+
+[2] ...
+
+### Task
+Decide which candidates must be EDITED to
+resolve the issue. Answer with JSON of the
+form {"locations": [numbers]}, listing up
+to 10 candidate numbers ordered from most
+to least likely to need editing.
+\end{verbatim}
+}
+\noindent The answer is constrained to the schema \texttt{\{"locations": [int, ...]\}} with at most ten
+items. With dependency hints enabled, each candidate header is followed by one line such as
+\texttt{\# graph: calls [3], [7]; called by [1]}, and one sentence explaining this line is added to the
+first paragraph.
+
+\section{Interactive Tool}
+\label{app:demo}
+\input{sec_appendix_demo}

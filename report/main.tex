@@ -1,0 +1,46 @@
+\documentclass[11pt]{article}
+\usepackage[final]{acl}
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{enumitem}
+\setlist{nosep,leftmargin=*}
+\input{gen_numbers}
+\newcommand{\statLocalTps}{165}
+\newcommand{\statLocalMin}{8}
+\newcommand{\sys}{\textsc{BudgetLoc}}
+\newcommand{\best}[1]{\textbf{#1}}
+
+\title{\sys{}: Budget-Aware Graph-Guided Code Localization\\for Locally Hosted Language Models}
+
+\author{Ahmet Bar{\i}\c{s} Emre Durak \and Abd\"ulkadir Altay \\
+  Department of Computer Engineering \\
+  Middle East Technical University, Ankara, T\"urkiye \\
+  \texttt{\{baris.durak, altay.abdulkadir\}@metu.edu.tr}}
+
+\begin{document}
+\maketitle
+\input{sec_abstract}
+\input{sec_intro}
+\input{sec_related}
+\input{sec_method}
+\input{sec_setup}
+\input{sec_results}
+\input{sec_conclusion}
+
+\bibliography{refs}
+
+\appendix
+\input{sec_appendix}
+\end{document}

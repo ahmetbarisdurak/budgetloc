@@ -1,0 +1,99 @@
+\section{Method}
+\label{sec:method}
+
+Given a repository snapshot and an issue text $q$, \sys{} returns (i) a ranking of files and functions and
+(ii) a \emph{context pack}: a set of code views whose total size does not exceed a token budget $B$.
+Figure~\ref{fig:overview} shows the four stages. Only the last, optional, stage calls a language model,
+and it does so exactly once.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_overview.pdf}
+\caption{\sys{} pipeline. Stages 1--3 use no language model; stage 4 is a single call whose prompt size is
+bounded by the budget $B$ chosen by the user.}
+\label{fig:overview}
+\end{figure*}
+
+\subsection{Code Graph}
+\label{sec:graph}
+We parse every non-test Python file with the standard \texttt{ast} module and build a heterogeneous graph
+$G=(V,E)$. Nodes are \textit{files}, \textit{classes} and \textit{functions} (methods are functions whose
+parent is a class; nested functions are folded into their parent). Edges have five types:
+\textit{contains} (file$\rightarrow$entity, class$\rightarrow$member),
+\textit{imports} (file$\rightarrow$file or imported entity),
+\textit{invokes} (caller$\rightarrow$callee; calling a class also links to its \texttt{\_\_init\_\_}),
+\textit{inherits} (class$\rightarrow$base) and
+\textit{uses} (a non-call reference to a class or function, e.g.\ in \texttt{isinstance}, a decorator or a
+callback). The first four follow LocAgent \citep{chen2025locagent}; \textit{uses} is our addition.
+
+References are resolved statically. For each file we build a symbol table from its top-level definitions
+and its (absolute, relative and star) imports, following re-exports through \texttt{\_\_init\_\_.py} files
+up to depth five. \texttt{self.m()} and \texttt{super().m()} are resolved through the inheritance chain,
+dotted references (\texttt{pkg.mod.f}) by walking modules and class members. An attribute call on an
+expression of unknown type (\texttt{obj.m()}) is linked only if exactly one method named \texttt{m} exists
+in the repository. On an average SWE-bench Lite snapshot this yields \statNodes{} nodes and
+\statEdges{} edges (Table~\ref{tab:graphstats}). Parsing is cached by content hash, so a file that is
+unchanged between two commits is processed once; building the graphs for all \statSnapshots{} snapshots used in this
+paper takes under four minutes on a laptop.
+
+\subsection{Stage 1: Seed Retrieval}
+\label{sec:seed}
+Three complementary retrievers score every function and class node.
+
+\paragraph{Lexical.} BM25 \citep{robertson2009bm25} over a code-aware tokenization: identifiers are split
+on underscores and camel-case boundaries, and both the parts and the full identifier are indexed
+(\texttt{get\_FooBar} $\rightarrow$ \texttt{getfoobar, get, foo, bar}). Each document is the entity source
+prefixed with its path and qualified name.
+
+\paragraph{Dense.} Cosine similarity between the issue and each entity under an off-the-shelf bi-encoder,
+\texttt{gte-modernbert-base} \citep{zhang2024mgte,warner2025modernbert} (149M parameters), with inputs
+truncated to 512 tokens. Embeddings are also content-addressed.
+
+\paragraph{Symbol mentions.} Issues often name the code they are about. We extract file paths, traceback
+frames (\texttt{File "...", line n, in f}), dotted names and code-like identifiers (containing an
+underscore or a case change, or appearing in back-ticks) from $q$, and match them exactly against node
+names. A mention that matches $m$ nodes adds $w/\sqrt{m}$ to each of them, with $w{=}3$ for paths and
+traceback frames, $2$ for dotted names and $1$ for bare identifiers; mentions matching more than 40 nodes
+are ignored.
+
+\paragraph{Fusion.} The three rankings are combined by weighted reciprocal rank fusion
+\citep{cormack2009rrf}, $s(v)=\sum_{i} w_i/(k+r_i(v))$, where $r_i(v)$ is the rank of $v$ under
+retriever $i$. Files are ranked in the same way from whole-file BM25, the maximum dense similarity of a
+file's entities, and path or identifier mentions. The weights and $k$ are chosen on the validation split,
+separately for the two levels: $(w_\text{bm25},w_\text{dense},w_\text{mention})=(1,1,0.25)$ with $k{=}20$
+for functions and $(1,3,0.5)$ with $k{=}10$ for files.
+
+\input{sec_method_graph}
+
+\subsection{Stage 3: Budget-Aware Packing}
+\label{sec:pack}
+The ranking must now be turned into a prompt of at most $B$ tokens. The usual approach---concatenate the
+top-ranked functions in full until the budget is exhausted---spends most of the budget on the bodies of a
+few functions. We instead let each candidate $v$ enter the context in one of two views: a
+\emph{signature view} (path, qualified name, signature and first docstring line; cost $c_s(v)$, typically
+30--50 tokens) or a \emph{full view} (complete source; cost $c_f(v)$). Let $p_r$ be the probability that
+the function at rank $r$ is an edit location; we estimate it once, on the validation split, by fitting a
+power law $p_r = a/(r+b)^{c}$ to the empirical hit rate. Showing only the signature of a relevant
+function is worth a fraction $\beta$ of showing it in full. Packing is then a multiple-choice knapsack:
+\begin{align*}
+\max_{x}\quad &\sum_{v} p_{r(v)}\bigl(\beta\,x^{s}_{v}+x^{f}_{v}\bigr)\\
+\text{s.t.}\quad &\sum_{v} c_s(v)\,x^{s}_{v}+c_f(v)\,x^{f}_{v}\le B,
+\end{align*}
+with $x^{s}_{v}+x^{f}_{v}\le 1$. We solve it greedily by marginal value density
+\citep{khuller1999budgeted}: every candidate contributes a ``signature'' item with density
+$\beta p/c_s$ and an ``upgrade to full'' item with density $(1-\beta)p/(c_f-c_s)$ that may only be taken
+after its signature item; when the upgrade is the denser of the two (very short functions) they are merged
+into a single full-view item. Items are taken in decreasing density while they fit. The effect is that a
+small budget is spread over many signatures, and as $B$ grows the top-ranked candidates are progressively
+upgraded to full source. Candidates are the top 300 functions of stage~2; the packer runs in well under a
+millisecond.
+
+\subsection{Stage 4: Single-Call LLM Selection}
+\label{sec:llm}
+The pack is rendered as a numbered list (\texttt{[k] path::qualified\_name} followed by the chosen view)
+in relevance order and sent, together with the issue (truncated to 1{,}200 tokens), to a locally hosted
+model. The model is asked for up to ten candidate numbers, ordered by how likely they need to be edited,
+under a JSON schema enforced by constrained decoding. The final function ranking is the model's selection
+followed by the remaining candidates in stage-2 order; the file ranking is derived from it in the same
+way. Because the prompt is bounded by $B$ plus the issue, the cost of this stage is known \emph{before}
+it runs.
