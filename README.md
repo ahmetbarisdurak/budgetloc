@@ -40,6 +40,7 @@ time (see `colab/`); laptop latency was measured separately.
 ## Interactive demo
 
 ```bash
+./run_demo.sh                                               # bundled example issues, see DEMO.md
 .venv/bin/python app/server.py /path/to/any/python/repo      # then open http://localhost:8765
 .venv/bin/python app/server.py --instance django__django-11099   # a SWE-bench Lite snapshot
 ```

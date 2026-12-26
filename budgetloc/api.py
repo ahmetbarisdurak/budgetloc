@@ -109,12 +109,27 @@ class Localizer:
         return {"nodes": nodes, "context_nodes": extra_nodes, "edges": edges, "files": files,
                 "pack": {"tokens": pack.tokens, "budget": budget, "n_full": sum(f == 2 for f in pack.fidelity),
                          "n_sig": sum(f == 1 for f in pack.fidelity)},
-                "pack_obj": pack, "seconds": time.time() - t0,
+                "pack_obj": pack, "order": [int(v) for v in order], "seconds": time.time() - t0,
                 "stats": {**snap.stats, "nodes": snap.n, "edges": int(len(E))}}
 
-    def llm_select(self, query: str, pack) -> dict:
+    def llm_select(self, query: str, pack, order: list[int] | None = None) -> dict:
+        """One call to the local model. With `order` (the retrieval ranking) the answer is fused with it."""
         from .llm import select
         text, num2node = render_pack(self.snap, pack)
         out = select(query, text, pack.tokens)
         out["nodes"] = [num2node[k] for k in out["locations"] if k in num2node]
+        if order is not None:
+            out["fused"] = fuse_answer(order, out["nodes"], self.extra.get("llm_fuse_w", 0.5))
         return out
+
+
+def fuse_answer(order: list[int], selected: list[int], w: float, k: float = 10.0) -> list[int]:
+    """Reciprocal-rank fusion of the retrieval order with the model's list (weight w, chosen on validation).
+
+    Same rule as scripts/eval_llm.py: a location the model did not pick keeps its retrieval score, so one
+    wrong answer cannot push a good candidate out of the top ten.
+    """
+    score = {v: 1.0 / (k + i) for i, v in enumerate(order, start=1)}
+    for i, v in enumerate(dict.fromkeys(selected), start=1):
+        score[v] = score.get(v, 0.0) + w / (k + i)
+    return sorted(score, key=lambda v: -score[v])

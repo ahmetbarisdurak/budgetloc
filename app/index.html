@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BudgetLoc</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"></script>
+<script src="/cytoscape.min.js"></script>
+<script>window.cytoscape || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"><\/script>');</script>
 <style>
   :root { --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#667085; --line:#e3e6eb; --accent:#2f5bd8;
           --fn:#2f5bd8; --cls:#c2570c; --file:#5b6474; --full:#0f7b4f; --sig:#b98a00; }
@@ -32,6 +33,8 @@
   .nm { font-family:ui-monospace, Menlo, monospace; font-size:12.5px; word-break:break-all; }
   .fp { color:var(--mute); font-size:11.5px; word-break:break-all; }
   .tag { font-size:10.5px; font-weight:700; border-radius:4px; padding:1px 6px; color:#fff; white-space:nowrap; }
+  select { flex:1; min-width:0; border:1px solid var(--line); border-radius:6px; padding:5px 6px; font:13px inherit; background:#fff; }
+  .tag.gold { background:#d6336c; margin-left:4px; }
   .tag.full { background:var(--full); } .tag.sig { background:var(--sig); } .tag.none { background:#b9bfc9; } .tag.llm { background:#7a3fd1; margin-left:4px; }
   #right { display:grid; grid-template-rows: 1fr 240px; gap:12px; min-height:0; }
   #cy { flex:1; min-height:0; }
@@ -46,6 +49,7 @@
 <main>
   <section class="panel">
     <div class="pad">
+      <div class="row" id="exrow" style="display:none; margin:0 0 8px"><label>Example issue</label><select id="ex"></select></div>
       <textarea id="q" placeholder="Describe the bug or paste an issue..."></textarea>
       <div class="row">
         <label>Token budget <b id="bval">4000</b></label>
@@ -54,12 +58,14 @@
       <div class="row">
         <label><input id="graph" type="checkbox" checked> graph expansion</label>
         <label><input id="aware" type="checkbox" checked> multi-fidelity packing</label>
+        <label><input id="truth" type="checkbox"> show ground truth</label>
         <span style="flex:1"></span>
         <button id="go">Localize</button>
         <button id="llm" class="ghost" disabled>Ask local LLM</button>
       </div>
       <div class="meter"><div id="bar"></div></div>
       <div class="stat" id="stat">&nbsp;</div>
+      <div class="stat" id="goldstat"></div>
     </div>
     <div id="list"></div>
   </section>
@@ -80,35 +86,65 @@
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let cy = null, data = null;
+let cy = null, data = null, llm = null;   // data: last retrieval result, llm: last answer of the local model
 const COLORS = {function:'#2f5bd8', class:'#c2570c', file:'#5b6474'};
 const ECOL = {contains:'#c5cad3', invokes:'#2f5bd8', inherits:'#c2570c', imports:'#8a93a3', uses:'#8a93a3'};
+const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;'}[c]));
+const post = async (url, body) => (await fetch(url, {method: 'POST', body: JSON.stringify(body || {})})).json();
 
-fetch('/api/meta').then(r => r.json()).then(m => {
+function showMeta(m) {
   $('meta').textContent = `${m.title} — ${m.stats.files} files, ${m.stats.classes} classes, ${m.stats.functions} functions`;
-  if (m.example) $('q').value = m.example;
-});
+  $('q').value = m.example || '';
+  if (m.examples && m.examples.length) {
+    $('exrow').style.display = '';
+    $('ex').innerHTML = m.examples.map(e => `<option value="${e.id}">${esc(e.label)}</option>`).join('');
+    $('ex').value = m.id;
+  }
+  data = llm = null; if (cy) { cy.destroy(); cy = null; }
+  $('list').innerHTML = ''; $('stat').innerHTML = '&nbsp;'; $('goldstat').textContent = ''; $('bar').style.width = 0;
+  $('srcttl').textContent = 'Select a location'; $('src').textContent = ''; $('llm').disabled = true;
+}
+fetch('/api/meta').then(r => r.json()).then(showMeta);
+$('ex').onchange = async e => {
+  $('stat').textContent = 'loading repository...';
+  showMeta(await post('/api/load', {id: e.target.value}));
+};
 $('budget').oninput = e => $('bval').textContent = e.target.value;
+$('truth').onchange = () => data && renderList();
 
 async function run() {
   $('go').disabled = true; $('stat').textContent = 'retrieving...';
-  const r = await fetch('/api/localize', {method:'POST', body: JSON.stringify({
-    query: $('q').value, budget: +$('budget').value, use_graph: $('graph').checked, budget_aware: $('aware').checked})});
-  data = await r.json(); $('go').disabled = false; $('llm').disabled = false;
-  render();
+  data = await post('/api/localize', {query: $('q').value, budget: +$('budget').value,
+                                      use_graph: $('graph').checked, budget_aware: $('aware').checked});
+  llm = null; $('go').disabled = false; $('llm').disabled = false;
+  renderList(); renderGraph();
 }
-function render(llmSet) {
+function renderList() {
   const p = data.pack;
   $('bar').style.width = Math.min(100, 100 * p.tokens / p.budget) + '%';
-  $('stat').textContent = `context: ${p.tokens} / ${p.budget} tokens — ${p.n_full} full, ${p.n_sig} signatures — ${data.seconds.toFixed(2)} s`;
-  const order = llmSet ? [...data.nodes].sort((a, b) => (llmSet.has(a.id) ? llmSet.get(a.id) : 1e6 + a.rank) - (llmSet.has(b.id) ? llmSet.get(b.id) : 1e6 + b.rank)) : data.nodes;
+  $('stat').textContent = `context: ${p.tokens} / ${p.budget} tokens — ${p.n_full} full, ${p.n_sig} signatures — ${data.seconds.toFixed(2)} s`
+    + (llm ? ` — LLM picked ${llm.nodes.length}: ${llm.prompt_tokens} prompt tokens, ${llm.seconds.toFixed(1)} s` : '');
+  // after the LLM call the list follows the fused ranking (retrieval order + the model's picks)
+  const pos = llm ? new Map(llm.fused.map((v, i) => [v, i])) : null;
+  const at = n => pos && pos.has(n.id) ? pos.get(n.id) : 1e6 + n.rank;
+  const order = pos ? [...data.nodes].sort((a, b) => at(a) - at(b)) : data.nodes;
+  const picked = new Set(llm ? llm.nodes : []);
+  const truth = $('truth').checked, goldNow = llm ? llm.gold : data.gold;
+  const gold = new Set(truth ? goldNow.map(g => g.id) : []);
   $('list').innerHTML = order.map((n, i) => `
     <div class="item" data-id="${n.id}">
       <div class="rk">${i + 1}</div>
       <div><div class="nm" style="color:${COLORS[n.kind]}">${n.name}</div><div class="fp">${n.file}:${n.lines[0]}–${n.lines[1]} · ${n.tokens} tok</div></div>
-      <div><span class="tag ${n.fidelity == 2 ? 'full' : n.fidelity == 1 ? 'sig' : 'none'}">${n.fidelity == 2 ? 'FULL' : n.fidelity == 1 ? 'SIG' : 'OUT'}</span>${llmSet && llmSet.has(n.id) ? '<span class="tag llm">LLM</span>' : ''}</div>
+      <div><span class="tag ${n.fidelity == 2 ? 'full' : n.fidelity == 1 ? 'sig' : 'none'}">${n.fidelity == 2 ? 'FULL' : n.fidelity == 1 ? 'SIG' : 'OUT'}</span>${picked.has(n.id) ? '<span class="tag llm">LLM</span>' : ''}${gold.has(n.id) ? '<span class="tag gold">GOLD</span>' : ''}</div>
     </div>`).join('');
   document.querySelectorAll('.item').forEach(el => el.onclick = () => select(+el.dataset.id));
+  const rk = r => r == null ? 'outside the pool' : 'rank ' + r;
+  $('goldstat').textContent = !truth ? '' : !goldNow.length ? 'ground truth: not available for this repository'
+    : 'ground truth: ' + goldNow.map((g, i) => `${g.node_id.split('::').pop()} at ${rk(g.rank)}`
+        + (llm ? ` (before the LLM: ${rk(data.gold[i].rank)})` : '')).join(' · ');
+}
+function renderGraph() {
+  if (!window.cytoscape) { $('cy').textContent = 'The graph view needs cytoscape.min.js (no local copy and no internet).'; return; }
   const els = [];
   for (const n of [...data.nodes, ...data.context_nodes]) {
     els.push({data: {id: 'n' + n.id, label: n.kind == 'file' ? n.name.split('/').pop() : n.name.split('.').pop(), kind: n.kind,
@@ -138,11 +174,10 @@ async function select(id) {
 $('go').onclick = run;
 $('llm').onclick = async () => {
   $('llm').disabled = true; $('stat').textContent = 'local LLM is reading the context pack...';
-  const r = await (await fetch('/api/llm', {method: 'POST', body: '{}'})).json();
+  const r = await post('/api/llm');
   $('llm').disabled = false;
   if (r.error) { $('stat').textContent = 'LLM error: ' + r.error; return; }
-  render(new Map(r.nodes.map((v, i) => [v, i])));
-  $('stat').textContent += ` — LLM: ${r.prompt_tokens} prompt tokens, ${r.seconds.toFixed(1)} s`;
+  llm = r; renderList();
 };
 </script>
 </body>
