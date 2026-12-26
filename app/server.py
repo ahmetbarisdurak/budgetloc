@@ -97,10 +97,15 @@ class Handler(BaseHTTPRequestHandler):
             use_instance(req["id"])
             self._send(META)
         elif self.path == "/api/localize":
+            # A browser text box drops carriage returns, and the embedding of the issue changes with them.
+            # If the text is the unedited example, use the stored issue so the demo matches the evaluation.
+            example = META.get("example", "")
+            if req["query"].replace("\r\n", "\n") == example.replace("\r\n", "\n"):
+                req["query"] = example
             res = LOC.localize(req["query"], budget=int(req.get("budget", 4000)),
                                use_graph=bool(req.get("use_graph", True)),
                                budget_aware=bool(req.get("budget_aware", True)))
-            LAST.update(pack=res.pop("pack_obj"), order=res.pop("order"), query=req["query"])
+            LAST.update(pack=res.pop("pack_obj"), order=res["order"], query=req["query"])
             res["gold"] = gold_ranks(LAST["order"])
             self._send(res)
         elif self.path == "/api/llm":

@@ -10,7 +10,7 @@ import numpy as np
 
 from .config import DATA
 from .dense import EmbStore, encode, text_key
-from .expand import pack_budget_aware, pack_rank_order, render_pack
+from .expand import item_costs, pack_budget_aware, pack_rank_order, render_pack
 from .graph import CLASS, EDGE_NAMES, FILE, FUNC, Snapshot, snapshot_from_dir, snapshot_from_git
 from .pipeline import Params, rank, top_functions
 from .retrieve import bm25_scores, mention_scores
@@ -81,6 +81,12 @@ class Localizer:
         else:
             pack = pack_rank_order(snap, order, budget)
         fid = pack.as_dict()
+        # the context pack as the model will read it: one entry per candidate, full source or signature
+        c_sig, c_full = item_costs(snap, np.array(pack.nodes, dtype=int))
+        items = [{"num": k + 1, "id": int(v), "node_id": snap.node_id[v], "fidelity": int(f),
+                  "tokens": int(c_full[k] if f == 2 else c_sig[k]),
+                  "text": snap.source(v) if f == 2 else (snap.sig[v] or snap.name[v])}
+                 for k, (v, f) in enumerate(zip(pack.nodes, pack.fidelity))]
         show = list(dict.fromkeys([int(v) for v in order[:top]] + pack.nodes))
         rk = {int(v): i + 1 for i, v in enumerate(order)}
         nodes = [{
@@ -109,7 +115,7 @@ class Localizer:
         return {"nodes": nodes, "context_nodes": extra_nodes, "edges": edges, "files": files,
                 "pack": {"tokens": pack.tokens, "budget": budget, "n_full": sum(f == 2 for f in pack.fidelity),
                          "n_sig": sum(f == 1 for f in pack.fidelity)},
-                "pack_obj": pack, "order": [int(v) for v in order], "seconds": time.time() - t0,
+                "pack_items": items, "pack_obj": pack, "order": [int(v) for v in order], "seconds": time.time() - t0,
                 "stats": {**snap.stats, "nodes": snap.n, "edges": int(len(E))}}
 
     def llm_select(self, query: str, pack, order: list[int] | None = None) -> dict:

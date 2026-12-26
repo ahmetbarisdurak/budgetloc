@@ -8,40 +8,64 @@
 <script>window.cytoscape || document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/cytoscape/3.30.2/cytoscape.min.js"><\/script>');</script>
 <style>
   :root { --bg:#f6f7f9; --panel:#fff; --ink:#1c2330; --mute:#667085; --line:#e3e6eb; --accent:#2f5bd8;
-          --fn:#2f5bd8; --cls:#c2570c; --file:#5b6474; --full:#0f7b4f; --sig:#b98a00; }
+          --fn:#2f5bd8; --cls:#c2570c; --file:#5b6474; --full:#0f7b4f; --sig:#b98a00; --llm:#7a3fd1; --gold:#d6336c; }
   * { box-sizing: border-box; }
+  [hidden] { display:none !important; }
   body { margin:0; font:14px/1.45 -apple-system, "Segoe UI", Helvetica, Arial, sans-serif; color:var(--ink); background:var(--bg); }
-  header { padding:10px 18px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; gap:14px; align-items:baseline; }
+  header { padding:10px 18px; background:var(--panel); border-bottom:1px solid var(--line); display:flex; gap:6px 14px; align-items:baseline; flex-wrap:wrap; }
   header h1 { font-size:17px; margin:0; } header span { color:var(--mute); font-size:12.5px; }
-  main { display:grid; grid-template-columns: 430px 1fr; gap:12px; padding:12px; height:calc(100vh - 46px); }
-  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; display:flex; flex-direction:column; min-height:0; }
+  main { display:grid; grid-template-columns:minmax(340px, 430px) minmax(0, 1fr); gap:12px; padding:12px; height:calc(100vh - 46px); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:8px; overflow:hidden; display:flex; flex-direction:column; min-height:0; min-width:0; }
   .pad { padding:12px; }
   textarea { width:100%; height:118px; resize:vertical; border:1px solid var(--line); border-radius:6px; padding:8px; font:13px/1.4 inherit; }
   .row { display:flex; align-items:center; gap:10px; margin-top:8px; flex-wrap:wrap; }
   .row label { font-size:12.5px; color:var(--mute); }
   input[type=range] { flex:1; min-width:120px; }
+  select { flex:1; min-width:0; border:1px solid var(--line); border-radius:6px; padding:5px 6px; font:13px inherit; background:#fff; }
   button { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:7px 14px; font-weight:600; cursor:pointer; }
   button.ghost { background:#fff; color:var(--accent); border:1px solid var(--accent); }
   button:disabled { opacity:.5; cursor:default; }
-  .meter { height:8px; background:#eceef2; border-radius:4px; overflow:hidden; margin-top:8px; }
-  .meter div { height:100%; background:var(--full); width:0; }
+  .meter { height:8px; background:#eceef2; border-radius:4px; overflow:hidden; margin-top:8px; display:flex; }
+  #barfull { background:var(--full); width:0; } #barsig { background:var(--sig); width:0; }
   .stat { font-size:12.5px; color:var(--mute); margin-top:6px; }
+  .spin { display:inline-block; width:11px; height:11px; border:2px solid #c9d2ea; border-top-color:var(--accent); border-radius:50%;
+          margin-right:6px; vertical-align:-1px; animation:spin .8s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
   #list { overflow:auto; border-top:1px solid var(--line); flex:1; }
-  .item { padding:7px 12px; border-bottom:1px solid var(--line); cursor:pointer; display:grid; grid-template-columns:26px 1fr auto; gap:8px; align-items:start; }
+  .item { padding:7px 12px; border-bottom:1px solid var(--line); cursor:pointer; display:grid; grid-template-columns:40px minmax(0, 1fr) auto; gap:8px; align-items:start; }
   .item:hover, .item.sel { background:#f0f4ff; }
   .rk { color:var(--mute); font-variant-numeric:tabular-nums; text-align:right; }
+  .up, .down, .new { display:block; font-size:11px; font-weight:700; }
+  .up { color:var(--full); } .down { color:#c0392b; } .new { color:var(--accent); }
   .nm { font-family:ui-monospace, Menlo, monospace; font-size:12.5px; word-break:break-all; }
   .fp { color:var(--mute); font-size:11.5px; word-break:break-all; }
   .tag { font-size:10.5px; font-weight:700; border-radius:4px; padding:1px 6px; color:#fff; white-space:nowrap; }
-  select { flex:1; min-width:0; border:1px solid var(--line); border-radius:6px; padding:5px 6px; font:13px inherit; background:#fff; }
-  .tag.gold { background:#d6336c; margin-left:4px; }
-  .tag.full { background:var(--full); } .tag.sig { background:var(--sig); } .tag.none { background:#b9bfc9; } .tag.llm { background:#7a3fd1; margin-left:4px; }
-  #right { display:grid; grid-template-rows: 1fr 240px; gap:12px; min-height:0; }
+  .tag.full { background:var(--full); } .tag.sig { background:var(--sig); } .tag.none { background:#b9bfc9; }
+  .tag.llm { background:var(--llm); margin-left:4px; } .tag.gold { background:var(--gold); margin-left:4px; }
+  #right { display:grid; grid-template-rows:minmax(0, 3fr) minmax(0, 2fr); gap:12px; min-height:0; min-width:0; }
   #cy { flex:1; min-height:0; }
-  .legend { padding:6px 12px; border-top:1px solid var(--line); font-size:12px; color:var(--mute); display:flex; gap:14px; flex-wrap:wrap; }
+  .legend { padding:6px 12px; border-top:1px solid var(--line); font-size:12px; color:var(--mute); display:flex; gap:4px 14px; flex-wrap:wrap; }
   .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:4px; vertical-align:-1px; }
-  pre { margin:0; padding:10px 12px; overflow:auto; font:12px/1.45 ui-monospace, Menlo, monospace; flex:1; white-space:pre; }
-  .ttl { padding:7px 12px; border-bottom:1px solid var(--line); font-weight:600; font-size:12.5px; }
+  pre { margin:0; font:12px/1.45 ui-monospace, Menlo, monospace; white-space:pre; }
+  #src { padding:10px 12px; overflow:auto; flex:1; }
+  .ttl { padding:7px 12px; border-bottom:1px solid var(--line); font-weight:600; font-size:12.5px; word-break:break-all; }
+  .tabs { display:flex; border-bottom:1px solid var(--line); }
+  .tab { background:none; color:var(--mute); border-radius:0; border-bottom:2px solid transparent; padding:7px 14px; font-size:12.5px; }
+  .tab.on { color:var(--ink); border-bottom-color:var(--accent); }
+  .tab span { font-weight:400; }
+  .view { flex:1; min-height:0; overflow:auto; display:flex; flex-direction:column; }
+  .pk { border-bottom:1px solid var(--line); border-left:4px solid var(--full); cursor:pointer; }
+  .pk.sig { border-left-color:var(--sig); background:#fffbee; }
+  .pk.sel { outline:2px solid var(--accent); outline-offset:-2px; }
+  .pkh { display:flex; gap:8px; align-items:baseline; padding:5px 10px 2px; flex-wrap:wrap; }
+  .pkh .sp { flex:1; }
+  .pk pre { padding:2px 10px 8px; overflow-x:auto; }
+  .empty { padding:14px; color:var(--mute); font-size:12.5px; }
+  @media (max-width: 900px) {   /* narrow window: one column, fixed panel heights, the page scrolls */
+    main { grid-template-columns:minmax(0, 1fr); height:auto; }
+    #list { max-height:380px; }
+    #right { grid-template-rows:400px 420px; }
+  }
 </style>
 </head>
 <body>
@@ -63,9 +87,10 @@
         <button id="go">Localize</button>
         <button id="llm" class="ghost" disabled>Ask local LLM</button>
       </div>
-      <div class="meter"><div id="bar"></div></div>
+      <div class="meter"><div id="barfull"></div><div id="barsig"></div></div>
       <div class="stat" id="stat">&nbsp;</div>
       <div class="stat" id="goldstat"></div>
+      <div class="stat" id="cmp"></div>
     </div>
     <div id="list"></div>
   </section>
@@ -76,21 +101,36 @@
         <span><i class="dot" style="background:var(--fn)"></i>function</span>
         <span><i class="dot" style="background:var(--cls)"></i>class</span>
         <span><i class="dot" style="background:var(--file)"></i>file</span>
-        <span><b style="color:var(--full)">thick green ring</b> = full source in context</span>
-        <span><b style="color:var(--sig)">amber ring</b> = signature only</span>
+        <span><b style="color:var(--full)">green ring</b> full source in context</span>
+        <span><b style="color:var(--sig)">amber ring</b> signature only</span>
+        <span><b style="color:var(--llm)">purple halo</b> picked by the LLM</span>
+        <span><b style="color:var(--gold)">★</b> ground truth</span>
         <span>edges: contains (grey) · invokes (blue) · inherits (orange) · imports/uses (dashed)</span>
       </div>
     </div>
-    <div class="panel"><div class="ttl" id="srcttl">Select a location</div><pre id="src"></pre></div>
+    <div class="panel">
+      <div class="tabs">
+        <button class="tab on" id="tabpack">Context pack <span id="packn"></span></button>
+        <button class="tab" id="tabsrc">Source</button>
+      </div>
+      <div class="view" id="pack"></div>
+      <div class="view" id="srcview" hidden><div class="ttl" id="srcttl">Select a location</div><pre id="src"></pre></div>
+    </div>
   </section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
-let cy = null, data = null, llm = null;   // data: last retrieval result, llm: last answer of the local model
+// data: last retrieval result; llm: last answer of the local model; prev: ranks of the run before (for the arrows)
+let cy = null, data = null, llm = null, prev = null;
 const COLORS = {function:'#2f5bd8', class:'#c2570c', file:'#5b6474'};
 const ECOL = {contains:'#c5cad3', invokes:'#2f5bd8', inherits:'#c2570c', imports:'#8a93a3', uses:'#8a93a3'};
 const esc = s => s.replace(/[&<>]/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;'}[c]));
+const fmt = n => n.toLocaleString('en-US');
 const post = async (url, body) => (await fetch(url, {method: 'POST', body: JSON.stringify(body || {})})).json();
+const busy = text => {   // spinner + message; the spinner element is kept so its animation does not restart
+  if (!$('busytxt')) $('stat').innerHTML = '<span class="spin"></span><span id="busytxt"></span>';
+  $('busytxt').textContent = text;
+};
 
 function showMeta(m) {
   $('meta').textContent = `${m.title} — ${m.stats.files} files, ${m.stats.classes} classes, ${m.stats.functions} functions`;
@@ -100,84 +140,153 @@ function showMeta(m) {
     $('ex').innerHTML = m.examples.map(e => `<option value="${e.id}">${esc(e.label)}</option>`).join('');
     $('ex').value = m.id;
   }
-  data = llm = null; if (cy) { cy.destroy(); cy = null; }
-  $('list').innerHTML = ''; $('stat').innerHTML = '&nbsp;'; $('goldstat').textContent = ''; $('bar').style.width = 0;
-  $('srcttl').textContent = 'Select a location'; $('src').textContent = ''; $('llm').disabled = true;
+  data = llm = prev = null; if (cy) { cy.destroy(); cy = null; }
+  $('list').innerHTML = ''; $('stat').innerHTML = '&nbsp;'; $('goldstat').textContent = $('cmp').textContent = '';
+  $('barfull').style.width = $('barsig').style.width = 0; $('llm').disabled = true;
+  $('pack').innerHTML = '<div class="empty">Press Localize: this tab then shows the context pack, the exact text the local model reads.</div>';
+  $('packn').textContent = ''; $('srcttl').textContent = 'Select a location'; $('src').textContent = ''; tab('pack');
 }
 fetch('/api/meta').then(r => r.json()).then(showMeta);
-$('ex').onchange = async e => {
-  $('stat').textContent = 'loading repository...';
-  showMeta(await post('/api/load', {id: e.target.value}));
-};
+$('ex').onchange = async e => { busy('loading repository...'); showMeta(await post('/api/load', {id: e.target.value})); };
 $('budget').oninput = e => $('bval').textContent = e.target.value;
-$('truth').onchange = () => data && renderList();
+// once there is a result, changing a setting runs the query again, so its effect is visible at once
+for (const id of ['budget', 'graph', 'aware']) $(id).onchange = () => data && run();
+$('truth').onchange = () => data && render();
 
 async function run() {
-  $('go').disabled = true; $('stat').textContent = 'retrieving...';
-  data = await post('/api/localize', {query: $('q').value, budget: +$('budget').value,
+  const query = $('q').value;
+  // arrows compare with the previous run of the same issue (e.g. after switching graph expansion off)
+  prev = data && data.query == query ? new Map(data.order.map((v, i) => [v, i + 1])) : null;
+  $('go').disabled = true; busy('retrieving...');
+  data = await post('/api/localize', {query, budget: +$('budget').value,
                                       use_graph: $('graph').checked, budget_aware: $('aware').checked});
-  llm = null; $('go').disabled = false; $('llm').disabled = false;
-  renderList(); renderGraph();
+  data.query = query; llm = null; $('go').disabled = false; $('llm').disabled = false;
+  renderGraph(); render(); tab('pack');
 }
+const goldNow = () => llm ? llm.gold : data.gold;
+const goldSet = () => new Set($('truth').checked ? goldNow().map(g => g.id) : []);
+const pickedSet = () => new Set(llm ? llm.nodes : []);
+const tags = (fidelity, id, picked, gold) =>
+  `<span class="tag ${fidelity == 2 ? 'full' : fidelity == 1 ? 'sig' : 'none'}">${fidelity == 2 ? 'FULL' : fidelity == 1 ? 'SIG' : 'OUT'}</span>`
+  + (picked.has(id) ? '<span class="tag llm">LLM</span>' : '') + (gold.has(id) ? '<span class="tag gold">GOLD</span>' : '');
+
+function render() { renderList(); renderPack(); markGraph(); }
+
 function renderList() {
-  const p = data.pack;
-  $('bar').style.width = Math.min(100, 100 * p.tokens / p.budget) + '%';
-  $('stat').textContent = `context: ${p.tokens} / ${p.budget} tokens — ${p.n_full} full, ${p.n_sig} signatures — ${data.seconds.toFixed(2)} s`
-    + (llm ? ` — LLM picked ${llm.nodes.length}: ${llm.prompt_tokens} prompt tokens, ${llm.seconds.toFixed(1)} s` : '');
+  const p = data.pack, sum = f => data.pack_items.filter(x => x.fidelity == f).reduce((s, x) => s + x.tokens, 0);
+  const tokFull = sum(2), tokSig = sum(1);
+  $('barfull').style.width = Math.min(100, 100 * tokFull / p.budget) + '%';
+  $('barsig').style.width = Math.min(100, 100 * tokSig / p.budget) + '%';
+  $('stat').textContent = `context: ${fmt(p.tokens)} / ${fmt(p.budget)} tokens — ${p.n_full} full (${fmt(tokFull)} tok), ${p.n_sig} signatures (${fmt(tokSig)} tok) — retrieval ${data.seconds.toFixed(2)} s`
+    + (llm ? ` — LLM picked ${llm.nodes.length}: ${fmt(llm.prompt_tokens)} prompt tokens, ${llm.seconds.toFixed(1)} s` : '');
   // after the LLM call the list follows the fused ranking (retrieval order + the model's picks)
-  const pos = llm ? new Map(llm.fused.map((v, i) => [v, i])) : null;
-  const at = n => pos && pos.has(n.id) ? pos.get(n.id) : 1e6 + n.rank;
-  const order = pos ? [...data.nodes].sort((a, b) => at(a) - at(b)) : data.nodes;
-  const picked = new Set(llm ? llm.nodes : []);
-  const truth = $('truth').checked, goldNow = llm ? llm.gold : data.gold;
-  const gold = new Set(truth ? goldNow.map(g => g.id) : []);
-  $('list').innerHTML = order.map((n, i) => `
+  const pos = llm ? new Map(llm.fused.map((v, i) => [v, i + 1])) : null;
+  const now = n => pos ? (pos.get(n.id) ?? n.rank) : n.rank;            // the rank shown
+  const before = n => llm ? n.rank : prev ? prev.get(n.id) : null;       // the rank it is compared with
+  const delta = n => {
+    const b = before(n);
+    if (b == null) return prev && !llm ? '<span class="new">new</span>' : '';
+    const d = b - now(n);
+    return d > 0 ? `<span class="up">▲${d}</span>` : d < 0 ? `<span class="down">▼${-d}</span>` : '';
+  };
+  $('cmp').textContent = llm ? 'Arrows: change against the ranking before the LLM call.'
+    : prev ? 'Arrows: change against the previous run of this issue.' : '';
+  const picked = pickedSet(), gold = goldSet();
+  $('list').innerHTML = [...data.nodes].sort((a, b) => now(a) - now(b)).map(n => `
     <div class="item" data-id="${n.id}">
-      <div class="rk">${i + 1}</div>
+      <div class="rk">${now(n)}${delta(n)}</div>
       <div><div class="nm" style="color:${COLORS[n.kind]}">${n.name}</div><div class="fp">${n.file}:${n.lines[0]}–${n.lines[1]} · ${n.tokens} tok</div></div>
-      <div><span class="tag ${n.fidelity == 2 ? 'full' : n.fidelity == 1 ? 'sig' : 'none'}">${n.fidelity == 2 ? 'FULL' : n.fidelity == 1 ? 'SIG' : 'OUT'}</span>${picked.has(n.id) ? '<span class="tag llm">LLM</span>' : ''}${gold.has(n.id) ? '<span class="tag gold">GOLD</span>' : ''}</div>
+      <div>${tags(n.fidelity, n.id, picked, gold)}</div>
     </div>`).join('');
-  document.querySelectorAll('.item').forEach(el => el.onclick = () => select(+el.dataset.id));
+  document.querySelectorAll('.item').forEach(el => el.onclick = () => select(+el.dataset.id, true));
   const rk = r => r == null ? 'outside the pool' : 'rank ' + r;
-  $('goldstat').textContent = !truth ? '' : !goldNow.length ? 'ground truth: not available for this repository'
-    : 'ground truth: ' + goldNow.map((g, i) => `${g.node_id.split('::').pop()} at ${rk(g.rank)}`
+  const g = goldNow();
+  $('goldstat').textContent = !$('truth').checked ? '' : !g.length ? 'ground truth: not available for this repository'
+    : 'ground truth: ' + g.map((x, i) => `${x.node_id.split('::').pop()} at ${rk(x.rank)}`
         + (llm ? ` (before the LLM: ${rk(data.gold[i].rank)})` : '')).join(' · ');
 }
+
+// The context pack: what the model is given. Green = full source, amber = signature only.
+function renderPack() {
+  const picked = pickedSet(), gold = goldSet();
+  $('packn').textContent = `(${data.pack_items.length} candidates, ${fmt(data.pack.tokens)} tokens)`;
+  $('pack').innerHTML = data.pack_items.map(x => `
+    <div class="pk ${x.fidelity == 2 ? 'full' : 'sig'}" data-id="${x.id}">
+      <div class="pkh"><b>[${x.num}]</b><span class="nm">${esc(x.node_id)}</span><span class="sp"></span>
+        <span class="fp">${x.tokens} tok</span><span>${tags(x.fidelity, x.id, picked, gold)}</span></div>
+      <pre>${esc(x.text)}</pre>
+    </div>`).join('') || '<div class="empty">Nothing fits in this budget.</div>';
+  document.querySelectorAll('.pk').forEach(el => el.onclick = () => select(+el.dataset.id, false));
+}
+
 function renderGraph() {
+  if (cy) { cy.destroy(); cy = null; }
   if (!window.cytoscape) { $('cy').textContent = 'The graph view needs cytoscape.min.js (no local copy and no internet).'; return; }
   const els = [];
   for (const n of [...data.nodes, ...data.context_nodes]) {
-    els.push({data: {id: 'n' + n.id, label: n.kind == 'file' ? n.name.split('/').pop() : n.name.split('.').pop(), kind: n.kind,
-      fid: n.fidelity, size: n.kind == 'file' ? 26 : Math.max(16, 44 - 1.2 * (n.rank || 30))}});
+    els.push({data: {id: 'n' + n.id, kind: n.kind, fid: n.fidelity,
+      label: n.kind == 'file' ? n.name.split('/').pop() : n.name.split('.').slice(-2).join('.'),
+      show: n.kind == 'file' || (n.rank && n.rank <= 10),          // labels of the top candidates only, the rest on click
+      size: n.kind == 'file' ? 24 : Math.max(14, 40 - (n.rank || 30))}});
   }
   for (const e of data.edges) els.push({data: {source: 'n' + e.source, target: 'n' + e.target, type: e.type}});
   cy = cytoscape({container: $('cy'), elements: els, wheelSensitivity: 0.3,
     style: [
-      {selector: 'node', style: {'background-color': e => COLORS[e.data('kind')], label: 'data(label)', 'font-size': 9, color: '#1c2330',
-        width: 'data(size)', height: 'data(size)', 'text-valign': 'bottom', 'text-margin-y': 3,
+      {selector: 'node', style: {'background-color': e => COLORS[e.data('kind')], label: e => e.data('show') ? e.data('label') : '',
+        'font-size': 14, color: '#1c2330', 'text-background-color': '#fff', 'text-background-opacity': 0.8, 'text-background-padding': 1,
+        width: 'data(size)', height: 'data(size)', 'text-valign': 'bottom', 'text-margin-y': 4,
         'border-width': e => e.data('fid') == 2 ? 4 : e.data('fid') == 1 ? 3 : 0, 'border-color': e => e.data('fid') == 2 ? '#0f7b4f' : '#b98a00',
         shape: e => e.data('kind') == 'file' ? 'round-rectangle' : e.data('kind') == 'class' ? 'diamond' : 'ellipse'}},
       {selector: 'edge', style: {width: 1.2, 'line-color': e => ECOL[e.data('type')], 'target-arrow-color': e => ECOL[e.data('type')],
         'target-arrow-shape': 'triangle', 'arrow-scale': 0.7, 'curve-style': 'bezier',
         'line-style': e => (e.data('type') == 'imports' || e.data('type') == 'uses') ? 'dashed' : 'solid', opacity: 0.8}},
+      {selector: 'node.llm', style: {'underlay-color': '#7a3fd1', 'underlay-opacity': 0.35, 'underlay-padding': 9, label: 'data(label)'}},
+      {selector: 'node.gold', style: {shape: 'star', 'background-color': '#d6336c', width: 38, height: 38, label: 'data(label)', 'font-weight': 700}},
+      {selector: 'node.near', style: {label: 'data(label)'}},
+      {selector: '.faded', style: {opacity: 0.12}},
       {selector: 'node:selected', style: {'overlay-color': '#2f5bd8', 'overlay-opacity': 0.2}},
     ],
     layout: {name: 'cose', animate: false, nodeRepulsion: 9000, idealEdgeLength: 60, padding: 20}});
-  cy.on('tap', 'node', ev => select(+ev.target.id().slice(1)));
+  cy.on('tap', ev => {
+    if (ev.target === cy) cy.elements().removeClass('faded near');     // click on the background: show everything again
+    else if (ev.target.isNode()) select(+ev.target.id().slice(1), true);
+  });
 }
-async function select(id) {
-  document.querySelectorAll('.item').forEach(el => el.classList.toggle('sel', +el.dataset.id == id));
-  if (cy) { cy.elements().unselect(); cy.$('#n' + id).select(); }
+// ground truth and LLM picks change without a new layout, so the picture does not jump
+function markGraph() {
+  if (!cy) return;
+  const picked = pickedSet(), gold = goldSet();
+  cy.nodes().forEach(n => { const id = +n.id().slice(1); n.toggleClass('llm', picked.has(id)); n.toggleClass('gold', gold.has(id)); });
+}
+function tab(which) {
+  $('tabpack').classList.toggle('on', which == 'pack'); $('tabsrc').classList.toggle('on', which == 'src');
+  $('pack').hidden = which != 'pack'; $('srcview').hidden = which != 'src';
+}
+$('tabpack').onclick = () => tab('pack'); $('tabsrc').onclick = () => tab('src');
+
+// Select a location everywhere: list, context pack, and in the graph the node with its direct neighbours.
+async function select(id, showSource) {
+  document.querySelectorAll('.item, .pk').forEach(el => el.classList.toggle('sel', +el.dataset.id == id));
+  const row = document.querySelector(`.item[data-id="${id}"]`); if (row) row.scrollIntoView({block: 'nearest'});
+  if (cy) {
+    const n = cy.$('#n' + id);
+    cy.elements().unselect().removeClass('near');
+    if (n.empty()) cy.elements().removeClass('faded');
+    else { cy.elements().addClass('faded'); n.closedNeighborhood().removeClass('faded').addClass('near'); n.select(); }
+  }
+  if (!showSource) return;
   const s = await (await fetch('/api/source/' + id)).json();
-  $('srcttl').textContent = s.node_id; $('src').textContent = s.source;
+  $('srcttl').textContent = s.node_id; $('src').textContent = s.source; tab('src');
 }
 $('go').onclick = run;
 $('llm').onclick = async () => {
-  $('llm').disabled = true; $('stat').textContent = 'local LLM is reading the context pack...';
-  const r = await post('/api/llm');
-  $('llm').disabled = false;
+  $('llm').disabled = $('go').disabled = true;
+  const t0 = performance.now();
+  const tick = setInterval(() => busy(`local LLM is reading ${fmt(data.pack.tokens)} tokens of context… ${((performance.now() - t0) / 1000).toFixed(1)} s`), 100);
+  let r; try { r = await post('/api/llm'); } catch (e) { r = {error: String(e)}; }
+  clearInterval(tick); $('llm').disabled = $('go').disabled = false;
   if (r.error) { $('stat').textContent = 'LLM error: ' + r.error; return; }
-  llm = r; renderList();
+  llm = r; render();
 };
 </script>
 </body>
