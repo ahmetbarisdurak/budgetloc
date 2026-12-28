@@ -10,6 +10,10 @@ already in the Hugging Face cache.
 ./run_demo.sh     # starts the server and opens http://localhost:8765
 ```
 
+On Windows the same two steps are `setup.bat` and `run_demo.bat` (double-click them, or run them in a
+Command Prompt opened in this folder). The Windows scripts were written on macOS and have not been run on
+a Windows machine yet.
+
 The archive contains a pre-built index (code graph and embeddings) for the seven example issues in
 `app/examples.json`, so they load in a few seconds. They are SWE-bench Lite test issues from five
 repositories.

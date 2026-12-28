@@ -1,0 +1,248 @@
+% BudgetLoc: project presentation (8 minutes). Compile with: tectonic BudgetLoc_presentation.tex   (or pdfLaTeX / Overleaf)
+\documentclass[aspectratio=169,11pt]{beamer}
+\usepackage[T1]{fontenc}
+\usepackage{tgheros}
+\renewcommand{\familydefault}{\sfdefault}
+\usepackage{booktabs,array,tikz}
+\usepackage[most]{tcolorbox}
+\usetikzlibrary{arrows.meta,positioning,calc}
+
+% colours: the same ones the demo uses (green = full source, amber = signature, purple = LLM)
+\definecolor{ink}{HTML}{1C2330}
+\definecolor{mute}{HTML}{667085}
+\definecolor{paper}{HTML}{F1F3F6}
+\definecolor{full}{HTML}{0F7B4F}
+\definecolor{sig}{HTML}{B98A00}
+\definecolor{llm}{HTML}{7A3FD1}
+
+\setbeamertemplate{navigation symbols}{}
+\setbeamercolor{normal text}{fg=ink,bg=white}
+\setbeamercolor{frametitle}{fg=ink}
+\setbeamerfont{frametitle}{series=\bfseries,size=\Large}
+\setbeamertemplate{frametitle}{\vspace{6mm}\insertframetitle\par\vspace{-1mm}}
+\setbeamertemplate{footline}{\hfill{\color{mute}\scriptsize BudgetLoc \;\textbar\; \insertframenumber\hspace{9mm}}\vspace{3mm}}
+\setbeamersize{text margin left=9mm,text margin right=9mm}
+\setbeamertemplate{itemize item}{\color{full}\rule[0.25ex]{0.8ex}{0.8ex}}
+\setlength{\leftmargini}{4mm}
+
+\newtcolorbox{card}[1][]{enhanced, colback=paper, colframe=paper, boxrule=0pt, arc=2.5pt,
+  left=3mm, right=3mm, top=2.2mm, bottom=2.2mm, before upper=\raggedright, #1}
+\newcommand{\num}[1]{\textcolor{full}{\textbf{#1}}}
+\newcommand{\code}[1]{{\ttfamily #1}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\begin{document}
+
+% ------------------------------------------------------------------------------------------- 1
+{\setbeamercolor{normal text}{fg=white,bg=ink}\usebeamercolor[fg]{normal text}
+\setbeamertemplate{footline}{}
+\begin{frame}
+  \vspace{14mm}
+  {\Huge\bfseries BudgetLoc}\\[4mm]
+  {\Large Budget-aware, graph-guided code localization\\[1mm] for locally hosted language models}\\[14mm]
+  {\large Ahmet Bar{\i}\c{s} Emre Durak \quad\textbullet\quad Abdulkadir Altay}\\[2mm]
+  {\color{white!65!ink} CENG 7811 Applied Natural Language Processing \quad\textbullet\quad Project demonstration}
+\end{frame}}
+
+% ------------------------------------------------------------------------------------------- 2
+\begin{frame}{The task: find the function to fix in one LLM call}
+  \vspace{3mm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.57\textwidth}
+      \begin{card}
+        {\small\color{mute}GitHub issue (sphinx-doc/sphinx)}\\[0.5mm]
+        \textit{``autodoc: empty \code{\_\_all\_\_} attribute is ignored''}
+      \end{card}
+      \vspace{-2mm}
+      {\centering\color{mute}\large$\downarrow$\par}
+      \vspace{-2mm}
+      \begin{card}
+        {\small\color{mute}the function the real fix changes}\\[0.5mm]
+        \code{ModuleDocumenter.get\_object\_members}\\[0.5mm]
+        {\small one of 4{,}157 functions in the repository}
+      \end{card}
+      \vspace{1mm}
+      {\small\raggedright Agent systems answer this with tens of calls to a large or fine-tuned model.
+      We ask how far a \textbf{single call} to a \textbf{small local model} goes when the code it may read
+      is limited to a \textbf{token budget}.\par}
+    \end{column}
+    \begin{column}{0.36\textwidth}
+      \begin{card}{\LARGE\bfseries\color{full}1}\\[0.3mm] {\small LLM call per issue}\end{card}
+      \begin{card}{\LARGE\bfseries\color{sig}7B}\\[0.3mm] {\small parameters, 4-bit, on a laptop}\end{card}
+      \begin{card}{\LARGE\bfseries\color{llm}2--4k}\\[0.3mm] {\small tokens of code in the prompt}\end{card}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------- 3
+\begin{frame}{Architecture: retrieve, expand, pack, ask once}
+  \vspace{5mm}
+  \centering
+  \begin{tikzpicture}[x=1mm, y=1mm, >=Latex, font=\footnotesize,
+      txt/.style={text width=27mm, align=flush left, inner sep=0pt, anchor=north west},
+      io/.style={draw=mute, rounded corners=2.5pt, inner sep=1.8mm, align=center, text=ink},
+      flow/.style={->, line width=0.9pt, draw=ink}]
+    % four stages: a box of fixed size, text pinned to its top-left corner
+    \foreach \i/\x in {1/0, 2/36, 3/72, 4/108}
+      \node[fill=paper, rounded corners=2.5pt, minimum width=32mm, minimum height=27mm, anchor=south west, inner sep=0pt] (s\i) at (\x,0) {};
+    \node[txt] at (2.5,24.5)   {{\bfseries\color{full}1\quad Retrieve}\\[1.2mm] BM25, dense embeddings and symbol mentions, fused by rank (RRF)};
+    \node[txt] at (38.5,24.5)  {{\bfseries\color{full}2\quad Expand}\\[1.2mm] personalized PageRank on the code graph, from the top 100 seeds};
+    \node[txt] at (74.5,24.5)  {{\bfseries\color{sig}3\quad Pack}\\[1.2mm] each candidate as {\color{full}full source} or {\color{sig}signature}; greedy knapsack by value density};
+    \node[txt] at (110.5,24.5) {{\bfseries\color{llm}4\quad Ask once}\\[1.2mm] one answer in constrained JSON, fused with the retrieval ranking};
+    \draw[flow] (s1.east) -- (s2.west);
+    \draw[flow] (s2.east) -- (s3.west);
+    \draw[flow] (s3.east) -- (s4.west);
+    % inputs
+    \node[io] (issue) at (16,36) {issue text};
+    \node[io] (budget) at (88,36) {token budget $B$};
+    \node[io] (model) at (124,36) {qwen2.5-coder:7b (Ollama)};
+    \draw[flow] (issue) -- (s1.north);
+    \draw[flow] (budget) -- (s3.north);
+    \draw[flow] (model) -- (s4.north);
+    % offline index and output
+    \node[io, text width=62mm, align=flush left] (index) at (34,-14)
+      {\textbf{Index, built once per commit}\\ AST $\rightarrow$ code graph: files, classes, functions; edges contains, imports, invokes, inherits, uses\\ embeddings: gte-modernbert-base (149M)};
+    \draw[flow] (index.north -| s1.south) -- (s1.south);
+    \draw[flow] (index.north -| s2.south) -- (s2.south);
+    \node[io, fill=ink, draw=ink, text=white] (out) at (124,-14) {ranked functions and files};
+    \draw[flow] (s4.south) -- (out);
+  \end{tikzpicture}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------- 4
+\begin{frame}{Design choices and the reason for each}
+  \vspace{2mm}
+  \small
+  \renewcommand{\arraystretch}{1.3}
+  \begin{tabular}{@{}>{\bfseries}L{38mm} L{36mm} L{60mm}@{}}
+    \toprule
+    We chose & instead of & because \\
+    \midrule
+    Fusing ranks (RRF) & learned or normalised score weights & scorers on different scales, no training data; \num{+11.3} Acc@10 over the best single retriever \\
+    Personalized PageRank & an agent walking the graph & \num{7 ms} per issue, no LLM call \\
+    Two views per candidate & full source only & \num{28} candidates instead of \num{9} in 2{,}000 tokens \\
+    Answer fused with the ranking & trusting the model's order & one wrong pick cannot remove a good candidate: Acc@10 \num{74.1} vs.\ 63.1 \\
+    A local 7B model & a hosted API & code stays on the machine; fixed, known cost \\
+    \bottomrule
+  \end{tabular}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------- 5
+\begin{frame}{Results: one LLM call adds 10 points of Acc@1}
+  \vspace{2mm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.63\textwidth}
+      \footnotesize
+      \renewcommand{\arraystretch}{1.15}
+      \setlength{\tabcolsep}{3.5pt}
+      \begin{tabular}{@{}l c ccc@{}}
+        \toprule
+        & File & \multicolumn{3}{c}{Function} \\
+        \cmidrule(lr){2-2}\cmidrule(l){3-5}
+        System & Acc@1 & Acc@1 & Acc@5 & Acc@10 \\
+        \midrule
+        BM25                              & 42.3 & 24.5 & 44.2 & 53.3 \\
+        Dense                             & 54.0 & 23.0 & 46.0 & 55.8 \\
+        Fusion                            & 59.9 & 28.1 & 56.9 & 67.2 \\
+        \quad + graph                     & 60.6 & 28.1 & 57.7 & 69.3 \\
+        \midrule
+        \quad + LLM, full source          & \textbf{65.3} & \textbf{38.0} & 61.7 & 69.0 \\
+        \quad + LLM, multi-fidelity       & \textbf{65.3} & 34.3 & \textbf{62.8} & \textbf{74.1} \\
+        \midrule
+        {\color{mute}LocAgent (fine-tuned agent)} & {\color{mute}70.8} & {\color{mute}--} & {\color{mute}64.2} & {\color{mute}71.5} \\
+        \bottomrule
+      \end{tabular}\\[2mm]
+      {\footnotesize\raggedright Level with the fine-tuned agent at Acc@10 only; behind it at file level.\par}\vspace{1mm}
+      {\scriptsize\color{mute}\raggedright SWE-bench Lite, 274 issues with function-level gold; LLM rows at 4{,}000 tokens. Strict accuracy. LocAgent as reported by its authors.\par}
+    \end{column}
+    \begin{column}{0.29\textwidth}
+      \begin{card}{\Large\bfseries\color{full}+9.9}\\[0.3mm]{\footnotesize function Acc@1 from one LLM call ($p<0.001$)}\end{card}
+      \begin{card}{\Large\bfseries\color{sig}+5.1}\\[0.3mm]{\footnotesize Acc@10, multi-fidelity over full source ($p=0.002$)}\end{card}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------- 6
+\begin{frame}{Difficulties: what went wrong and what we changed}
+  \vspace{2mm}
+  \footnotesize
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.315\textwidth}
+      \begin{card}[equal height group=d1]{\small\bfseries The graph helps little}\\[0.8mm]
+        Static analysis links only \num{31\%} of references, so expansion adds \num{+2.2} Acc@10.\end{card}
+      \begin{card}[equal height group=d2]{\small\bfseries The laptop was too slow}\\[0.8mm]
+        18 s per call. We moved 2{,}800 calls to a Colab T4 (2.8 s per call).\end{card}
+    \end{column}
+    \begin{column}{0.315\textwidth}
+      \begin{card}[equal height group=d1]{\small\bfseries More candidates, worse reading}\\[0.8mm]
+        With the gold function in the pack, the model picks it in \num{81\%} of packs of 9 candidates and \num{60\%} of packs of 49.\end{card}
+      \begin{card}[equal height group=d2]{\small\bfseries The grid is not complete}\\[0.8mm]
+        Test runs at 1{,}000 and 8{,}000 tokens were not completed; $\beta$ and hints were varied on validation only.\end{card}
+    \end{column}
+    \begin{column}{0.315\textwidth}
+      \begin{card}[equal height group=d1]{\small\bfseries The model's order is unreliable}\\[0.8mm]
+        Putting its picks first dropped Acc@10 from 74.1 to \num{63.1}. We fuse them with the ranking instead.\end{card}
+      \begin{card}[equal height group=d2]{\small\bfseries Sensitive to formatting}\\[0.8mm]
+        Removing carriage returns from one issue moved the gold function from rank 7 to 11.\end{card}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------- 7
+\begin{frame}{Scalability and safety}
+  \vspace{2mm}
+  \footnotesize
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.475\textwidth}
+      \begin{card}[equal height group=s]
+        {\normalsize\bfseries\color{full}Scalability}
+        \begin{itemize}\setlength{\itemsep}{1mm}
+          \item \textbf{Index once:} about 50 s per 1{,}000 functions on a laptop; vectors are keyed by content, so a new commit embeds only what changed
+          \item \textbf{Query:} 0.1--0.4 s on 10{,}073 nodes (Django); PageRank takes 7 ms
+          \item \textbf{LLM cost follows the budget, not the repository:} 2.8 s on a T4, 18 s on a laptop at 2{,}000 tokens
+          \item \textbf{Limit:} exhaustive dense search, linear in the number of functions (largest snapshot: 29{,}082)
+        \end{itemize}
+      \end{card}
+    \end{column}
+    \begin{column}{0.475\textwidth}
+      \begin{card}[equal height group=s]
+        {\normalsize\bfseries\color{llm}Safety and privacy}
+        \begin{itemize}\setlength{\itemsep}{1mm}
+          \item \textbf{Local:} the embedding model and the LLM run on the machine; code and issues are sent nowhere
+          \item \textbf{Read-only:} the repository is parsed, never executed or modified
+          \item \textbf{Constrained output:} a list of candidate numbers, so the model cannot invent a location
+          \item \textbf{Open risk:} text in an issue or a comment can steer the model; fusion limits the damage and a developer decides
+        \end{itemize}
+      \end{card}
+    \end{column}
+  \end{columns}
+\end{frame}
+
+% ------------------------------------------------------------------------------------------- 8
+{\setbeamercolor{normal text}{fg=white,bg=ink}\usebeamercolor[fg]{normal text}
+\setbeamercolor{frametitle}{fg=white}
+\setbeamertemplate{footline}{}
+\begin{frame}{Demonstration}
+  \vspace{5mm}
+  \begin{columns}[T,totalwidth=\textwidth]
+    \begin{column}{0.58\textwidth}
+      \renewcommand{\arraystretch}{1.6}
+      \begin{tabular}{@{}>{\bfseries\color{white!55!ink}}l@{\quad}l@{}}
+        1 & Localize an issue: a ranking in 0.3 s \\
+        2 & The context pack: full source or signature \\
+        3 & One LLM call: gold function from rank 7 to 1 \\
+        4 & A case where the model makes it worse \\
+        5 & Graph off, budget down: what changes \\
+      \end{tabular}
+    \end{column}
+    \begin{column}{0.34\textwidth}
+      {\color{white!65!ink}\small What comes next}\\[2mm]
+      {\small\raggedright Test budgets 1{,}000 and 8{,}000\\[1.2mm]
+      Better call resolution for the graph\\[1.2mm]
+      A model fine-tuned for selection\\[1.2mm]
+      Manual error analysis\par}
+    \end{column}
+  \end{columns}
+\end{frame}}
+
+\end{document}
